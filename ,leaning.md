@@ -12,3 +12,12 @@
 tricks for sampling lasrge space of inductive bias.
 
 http://tiny.cc/leaning
+
+
+Run
+
+```
+make demo
+```
+
+to see our current results.
