@@ -1,5 +1,5 @@
 <!-- Copyright (c) 2026 Tim Menzies, MIT License https://opensource.org/licenses/MIT -->
- <img  alt="image" src="https://gist.github.com/user-attachments/assets/a6ef27ba-1945-41a8-a642-8d614a2c401d" />
+ <img  align=right alt="image" src="https://gist.github.com/user-attachments/assets/a6ef27ba-1945-41a8-a642-8d614a2c401d" />
 
 
 ![Purpose](https://img.shields.io/badge/Purpose-Shell·Teaching-7b68ee?logo=githubcopilot&logoColor=white)
