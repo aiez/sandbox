@@ -1,5 +1,5 @@
 <!-- Copyright (c) 2026 Tim Menzies, MIT License https://opensource.org/licenses/MIT -->
-<img  align=right alt="image" src="https://gist.github.com/user-attachments/assets/41ed5d0c-c2dd-40a8-91ce-74223a19df96" />
+ <img  alt="image" src="https://gist.github.com/user-attachments/assets/a6ef27ba-1945-41a8-a642-8d614a2c401d" />
 
 
 ![Purpose](https://img.shields.io/badge/Purpose-Shell·Teaching-7b68ee?logo=githubcopilot&logoColor=white)
@@ -8,7 +8,7 @@
 [![Author](https://img.shields.io/badge/Author-timm-dc143c?logo=readme&logoColor=white)](https://timm.fyi)
 
 
-### Biased
+### Leaning
 tricks for sampling lasrge space of inductive bias.
 
-http://tiny.cc/konfig
+http://tiny.cc/leaning
