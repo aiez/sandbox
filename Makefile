@@ -1,8 +1,26 @@
 # vim: ts=2 sw=2 sts=2 et :
-SHELL := /bin/bash
+# knobs only; generic targets (help doctor check push hist sh vi mux pdf)
+# live in $(KONFIG)/Makefile
+KONFIG ?= ../konfig
+
+APP     := leaning
+MAIN    := thesis.py
+EXT     := py
+LANG    := python
+COMMENT := \#
+LINT     = ruff check *.py
+TOOLS   := python3:run ruff:check
+PKG     := python3 ruff gawk a2ps ghostscript neovim tmux
+
+# loud failure if konfig not cloned (include resolves at parse time)
+$(KONFIG)/Makefile:
+	@test -f $@ || { echo "missing konfig: git clone http://tiny.cc/konfig $(KONFIG)"; exit 1; }
+include $(KONFIG)/Makefile
+
+## leaning-specific -------------------------------------------
 
 zhi: l2.png ## regenerate l2.png on compas
 	@echo "regenerated l2.png"
 
-l2.png: thesis.py pick.py fft1.py compas.csv
+l2.png: thesis.py pick.py fft1.py compas.csv ## thesis.py on compas -> l2.png
 	@python3 -B thesis.py compas
