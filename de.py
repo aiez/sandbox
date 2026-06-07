@@ -15,8 +15,7 @@ Options:
  -N --NP      population size    NP=30
  -C --CR      crossover ration   CR=0.5
  -F --F       mutation factor    F=0.3
- -f --file    data file
-              file=/Users/timm/gits/moot/optimize/misc/auto93.csv
+ -f --file    data file          file=../optimiz/auto93.csv
 """
 import math, sys, re
 from random import shuffle,sample,choice,seed
@@ -69,19 +68,39 @@ def adds(src, it=None):
 def clone(root, rows):
   return adds(rows, adds([root.cols.names],Data()))
 
-def prune(data):
-  nn, rows = Num(), data.rows[:]
-  shuffle(rows)
-  while len(rows) > the.budget:
-    keep, tmp, rows = {}, rows[:20], rows[20:]
-    for row1 in tmp:
-      d = add(nn, min((distx(data,row1,row2)
-                      for row2 in tmp if row2 is not row1), 
-                      default=BIG))
-      if norm(nn,d) > 0.25: keep[id(row1)] = row1   
-    rows = rows + list(keep.values())
-  print(len(rows))
+def spread(root, stop=None, k=30):
+  out = []
+  x   = lambda r1,r2: distx(root,r1,r2)
+  def far(ref, some):
+    return max(some, key=lambda r: distx(root, ref, r))
+  def grow(rows):
+    if len(rows) <= len(root.rows)/the.budget:
+      return out.append(choice(rows))
+    some = sample(rows, min(k, len(rows)))
+    A = far(choice(some), some)
+    B = far(A, some)
+    c = x(A, B) + 1e-32
+    keyed = [((x(r,A)**2 + c*c - x(r,B)**2)/(2*c),r) for r in rows]
+    keyed.sort(key=lambda x: x[0])
+    m = len(keyed)//2
+    grow([r for _,r in keyed[:m]])
+    grow([r for _,r in keyed[m:]])
+  grow(root.rows)
+  return sample(out,k=the.budget)
 
+# def prune(data):
+#   nn, rows = Num(), data.rows[:]
+#   shuffle(rows)
+#   while len(rows) > the.budget:
+#     keep, tmp, rows = {}, rows[:20], rows[20:]
+#     for row1 in tmp:
+#       d = add(nn, min((distx(data,row1,row2)
+#                       for row2 in tmp if row2 is not row1), 
+#                       default=BIG))
+#       if norm(nn,d) > 0.25: keep[id(row1)] = row1   
+#     rows = rows + list(keep.values())
+#   print(len(rows))
+#
 # ## metrics ----------------------------------------------------
 def norm(num, v):
   if v=="?": return v
@@ -91,7 +110,7 @@ def norm(num, v):
 def disty(data, row):
   s, n, p = 0, 0, the.p
   for col in data.cols.y:
-    n += 1; s += abs(norm(col, row[cor.at]) - col.goal)**p
+    n += 1; s += abs(norm(col, row[col.at]) - col.goal)**p
   return (s/n)**(1/p) if n else 0
 
 def distx(data, row1, row2):               
@@ -165,7 +184,10 @@ def test_the():                 # show the config
   print(the)
 
 def test_prune():
-  prune(Data(csv(the.file)))
+  d=Data(csv(the.file))
+  a=adds(disty(d,r) for r in spread(d))
+  b=adds(disty(d,r) for r in sample(d.rows,the.budget))
+  print(int(100*(b.mu-a.mu)))
 
 # ## main -------------------------------------------------------
 the = settings(__doc__)
