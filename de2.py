@@ -171,7 +171,7 @@ def test_de():
     ref = sample(data.rows, min(the.O, len(data.rows)))
     y = lambda r: disty(data, nearest(data, ref, r))
     a += [y(de(data.x, pop, y))]
-    b += [min(disty(data, r) for r in pop + ref)]
+    b += [min(disty(data, r) for r in ref)]
   print(r(mu(a)), r(mu(b)), r(mu(a)  - mu(b)))
 
 the = settings(__doc__)
