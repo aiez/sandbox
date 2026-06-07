@@ -28,11 +28,11 @@ def Data(src):
   data = o(x=[], y=[], goal={}, cols={}, rows=[],
            stale=False)
   src = iter(src)
-  head(data, next(src))
-  for v in src: add(data, v)
+  dataHead(data, next(src))
+  for v in src: dataAdd(data, v)
   return data
 
-def head(data, row):
+def dataHead(data, row):
   data.names = row
   for at, s in enumerate(row):
     data.cols[at] = [] if s[0].isupper() else {}
@@ -41,18 +41,18 @@ def head(data, row):
       data.goal[at] = 0 if s[-1]=="-" else 1
     elif s[-1] != "X": data.x += [at]
 
-def keep(col, v, n):
+def dataKeep(col, v, n):
   if isinstance(col, dict): col[v] = col.get(v, 0) + 1
   elif len(col) < the.K: col.append(v)
   else:
     j = randin(n)
     if j < the.K: col[j] = v
 
-def add(data, row):
+def dataAdd(data, row):
   data.stale = True
   data.rows += [row]
   for at, v in enumerate(row):
-    if v != "?": keep(data.cols[at], v, len(data.rows))
+    if v != "?": dataKeep(data.cols[at], v, len(data.rows))
 
 # ## status ---------------------------------------------------
 def ok(data):
