@@ -12,9 +12,10 @@ Options:
  -p --p       distance exponent  p=2
  -R --Round   repr decimals      Round=2
  -b --budget  eval budget        budget=50
+ -G --gens    number of gens     gens=10
  -N --NP      population size    NP=30
- -C --CR      crossover ration   CR=0.5
- -F --F       mutation factor    F=0.3
+ -C --CR      crossover ration   CR=0.9
+ -F --F       mutation factor    F=0.8
  -f --file    data file          file=../optimiz/auto93.csv
 """
 import math, sys, re
@@ -68,54 +69,46 @@ def adds(src, it=None):
 def clone(root, rows):
   return adds(rows, adds([root.cols.names],Data()))
 
-def de(data):
-  pop  = sample(data.rows, the.NP)
-  xs   = [col.at for col in data.cols.x]
-  near = lambda r: nearest(data, pop, r)
-  while len(memo.keys()) < the.budget:                 # generations
-    for i in range(len(pop)):
-      a, b, c = choice(pop), choice(pop), choice(pop)
-      r, new  = choice(xs), a[:]              # r = forced-change dim
-      for j in xs:
-        if rand() < the.CR or j == r:
-          new[j] = mutate(a[j], b[j], c[j])
-      if disty(data, near(new)) < disty(data, near(pop[i])):
-        pop[i] = new
-  return min(pop, key=lambda r: disty(data, near(r)))
+def memo(fn):
+  b4 = {}
+  def go(x):
+    k = id(x)
+    if k in b4: return b4[k]
+    out = b4[k] = fn(x)
+    return out
+  return b4,go
+
+def de(data, pop):
+  lab, err = memo(lambda r: disty(data,nearest(data, pop, r)))
+  xs  = [col.at for col in data.cols.x]
+  for k in range(the.gens * len(pop)):
+    if len(lab) > the.budget: break
+    a, b, c = choice(pop), choice(pop), choice(pop)
+    r, new  = choice(xs), a[:]              # r = forced-change dim
+    for j in xs:
+      if j == r and rand() < the.CR:
+        new[j] = mutate(a[j], b[j], c[j])
+    j = k % len(pop)
+    if err(new) < err(pop[j]):
+      pop[j] = new
+  return min(pop, key=err)
 
 def mutate(a,b,c):
   if a=="?" or b=="?" or c=="?": return a
   if isinstance(a,(float,int)): return a + the.F*(b - c)
   return b if rand() < 0.5 else c
 
-
-# def prune(data):
-#   nn, rows = Num(), data.rows[:]
-#   shuffle(rows)
-#   while len(rows) > the.budget:
-#     keep, tmp, rows = {}, rows[:20], rows[20:]
-#     for row1 in tmp:
-#       d = add(nn, min((distx(data,row1,row2)
-#                       for row2 in tmp if row2 is not row1), 
-#                       default=BIG))
-#       if norm(nn,d) > 0.25: keep[id(row1)] = row1   
-#     rows = rows + list(keep.values())
-#   print(len(rows))
-#
 # ## metrics ----------------------------------------------------
 def norm(num, v):
   if v=="?": return v
   z = (v - num.mu) / (num.sd + 1/BIG)
   return 1 / (1 + math.exp(-1.702 * max(-3, min(3, z))))
 
-memo={}
 def disty(data, row):
-  if id(row) in memo: return memo[id(row)]
   s, n, p = 0, 0, the.p
   for col in data.cols.y:
     n += 1; s += abs(norm(col, row[col.at]) - col.goal)**p
-  memo[id(row)]= (s/n)**(1/p) if n else 0
-  return memo[id(row)]
+  return (s/n)**(1/p) if n else 0
 
 def distx(data, row1, row2):               
   s, n, p = 0, 0, the.p
@@ -138,9 +131,9 @@ def nearest(data,rows,row1):
 class o(dict):  
   __getattr__ = dict.get;__setattr__ = dict.__setitem__;
   def __repr__(i):
-    return "{" + " ".join(":%s %s" % (k, ofloat(i[k])) for k in i
+    return "{" + " ".join(":%s %s" % (k, onum(i[k])) for k in i
                           if str(k)[0]!="_") + "}"
-def ofloat(v):
+def onum(v):
   if isinstance(v,float):
     return int(v) if v==int(v) else round(v, the.Round)
   return v
@@ -183,14 +176,15 @@ def cli(the, doc, egs={}):      # --x runs test_x()
 def test_the():                 # show the config
   print(the)
 
-def test_prune():
+def test_de():
   d=Data(csv(the.file))
-  a= adds(disty(d,de(d)) for _ in range(20))
+  a=Num()
   b=Num()
   for _ in range(the.budget):
-     some = sample(d.rows, the.budget)
-     add(b, min(disty(d,r) for r in some))
-  print(round(a.mu- b.mu,2))
+     pop = sample(d.rows, min(the.NP, the.budget))
+     add(a, disty(d,de(d,pop)))
+     add(b, min(disty(d,r) for r in pop))
+  print(onum(a.mu),round(a.mu- b.mu,2))
 
 # ## main -------------------------------------------------------
 the = settings(__doc__)
