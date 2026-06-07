@@ -90,7 +90,7 @@ def de(data, pop):
         new[j] = mutate(a[j], b[j], c[j])
     j = k % len(pop)
     if err(new) < err(pop[j]):
-      pop[j] = new
+      print("+",end="");pop[j] = new
   return min(pop, key=err)
 
 def mutate(a,b,c):
