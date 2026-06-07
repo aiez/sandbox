@@ -68,25 +68,26 @@ def adds(src, it=None):
 def clone(root, rows):
   return adds(rows, adds([root.cols.names],Data()))
 
-def spread(root, stop=None, k=30):
-  out = []
-  x   = lambda r1,r2: distx(root,r1,r2)
-  def far(ref, some):
-    return max(some, key=lambda r: distx(root, ref, r))
-  def grow(rows):
-    if len(rows) <= len(root.rows)/the.budget:
-      return out.append(choice(rows))
-    some = sample(rows, min(k, len(rows)))
-    A = far(choice(some), some)
-    B = far(A, some)
-    c = x(A, B) + 1e-32
-    keyed = [((x(r,A)**2 + c*c - x(r,B)**2)/(2*c),r) for r in rows]
-    keyed.sort(key=lambda x: x[0])
-    m = len(keyed)//2
-    grow([r for _,r in keyed[:m]])
-    grow([r for _,r in keyed[m:]])
-  grow(root.rows)
-  return sample(out,k=the.budget)
+def de(data):
+  pop  = sample(data.rows, the.NP)
+  xs   = [col.at for col in data.cols.x]
+  near = lambda r: nearest(data, pop, r)
+  while len(memo.keys()) < the.budget:                 # generations
+    for i in range(len(pop)):
+      a, b, c = choice(pop), choice(pop), choice(pop)
+      r, new  = choice(xs), a[:]              # r = forced-change dim
+      for j in xs:
+        if rand() < the.CR or j == r:
+          new[j] = mutate(a[j], b[j], c[j])
+      if disty(data, near(new)) < disty(data, near(pop[i])):
+        pop[i] = new
+  return min(pop, key=lambda r: disty(data, near(r)))
+
+def mutate(a,b,c):
+  if a=="?" or b=="?" or c=="?": return a
+  if isinstance(a,(float,int)): return a + the.F*(b - c)
+  return b if rand() < 0.5 else c
+
 
 # def prune(data):
 #   nn, rows = Num(), data.rows[:]
@@ -107,11 +108,14 @@ def norm(num, v):
   z = (v - num.mu) / (num.sd + 1/BIG)
   return 1 / (1 + math.exp(-1.702 * max(-3, min(3, z))))
 
+memo={}
 def disty(data, row):
+  if id(row) in memo: return memo[id(row)]
   s, n, p = 0, 0, the.p
   for col in data.cols.y:
     n += 1; s += abs(norm(col, row[col.at]) - col.goal)**p
-  return (s/n)**(1/p) if n else 0
+  memo[id(row)]= (s/n)**(1/p) if n else 0
+  return memo[id(row)]
 
 def distx(data, row1, row2):               
   s, n, p = 0, 0, the.p
@@ -122,17 +126,13 @@ def distx(data, row1, row2):
     if col.it is Sym: s += 0 if v1==v2 else 1
     else:
       v1, v2 = norm(col, v1), norm(col, v2)
-      v1 = norm(col,v1) if v1!="?" else (0 if v2>.5 else 1)
-      v2 = norm(col,v2) if v2!="?" else (0 if v1>.5 else 1)
+      v1 = v1 if v1!="?" else (0 if v2>.5 else 1)
+      v2 = v2 if v2!="?" else (0 if v1>.5 else 1)
       s += abs(v1-v2)**p
   return (s/n)**(1/p)
 
-memo={}
 def nearest(data,rows,row1):
-  i = id(row1)
-  if i in memo: return memo[i]
-  memo[i] = min(rows, key = lambda row2: distx(data,row1,row2))
-  return memo[i]
+  return min(rows, key = lambda row2: distx(data,row1,row2))
 
 # ## lib -------------------------------------------------------
 class o(dict):  
@@ -185,9 +185,12 @@ def test_the():                 # show the config
 
 def test_prune():
   d=Data(csv(the.file))
-  a=adds(disty(d,r) for r in spread(d))
-  b=adds(disty(d,r) for r in sample(d.rows,the.budget))
-  print(int(100*(b.mu-a.mu)))
+  a= adds(disty(d,de(d)) for _ in range(20))
+  b=Num()
+  for _ in range(the.budget):
+     some = sample(d.rows, the.budget)
+     add(b, min(disty(d,r) for r in some))
+  print(round(a.mu- b.mu,2))
 
 # ## main -------------------------------------------------------
 the = settings(__doc__)
