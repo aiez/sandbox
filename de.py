@@ -86,7 +86,7 @@ def de(data, pop):
     a, b, c = choice(pop), choice(pop), choice(pop)
     r, new  = choice(xs), a[:]              # r = forced-change dim
     for j in xs:
-      if j == r and rand() < the.CR:
+      if j == r or rand() < the.CR:
         new[j] = mutate(a[j], b[j], c[j])
     j = k % len(pop)
     if err(new) < err(pop[j]):
