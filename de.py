@@ -12,7 +12,7 @@ Options:
  -p --p       distance exponent  p=2
  -R --Round   repr decimals      Round=2
  -b --budget  eval budget        budget=50
- -G --gens    number of gens     gens=10
+ -G --gens    number of gens     gens=5
  -N --NP      population size    NP=30
  -C --CR      crossover ration   CR=0.9
  -F --F       mutation factor    F=0.8
@@ -90,7 +90,7 @@ def de(data, pop):
         new[j] = mutate(a[j], b[j], c[j])
     j = k % len(pop)
     if err(new) < err(pop[j]):
-      print("+",end="");pop[j] = new
+      pop[j] = new
   return min(pop, key=err)
 
 def mutate(a,b,c):
