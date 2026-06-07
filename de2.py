@@ -112,10 +112,12 @@ def de(xs, pop, y):
   return min(pop, key=score)
 
 # ## lib ---------------------------------------------------
+def mu(lst): return sum(lst)/len(lst)
+
 def where(num, v):
   lo, hi = 0, len(num)
   while lo < hi:
-    m = (lo + hi) // 2
+    m = (lo + hi) // 2;
     if num[m] < v: lo = m + 1
     else: hi = m
   return lo
@@ -162,6 +164,7 @@ def cli(the, doc, egs):
 # ## egs --------------------------------------------------------
 def test_de():
   data = Data(csv(the.file))
+  r=lambda n:round(n,the.Round)
   a, b = [], []
   for _ in range(the.budget):
     pop = sample(data.rows, min(the.NP, len(data.rows)))
@@ -169,8 +172,7 @@ def test_de():
     y = lambda r: disty(data, nearest(data, ref, r))
     a += [y(de(data.x, pop, y))]
     b += [min(disty(data, r) for r in pop + ref)]
-  m = sum(a)/len(a)
-  print(round(m, the.Round), round(sum(b)/len(b),the.Round), round(m - sum(b)/len(b), 2))
+  print(r(mu(a)), r(mu(b)), r(mu(a)  - mu(b)))
 
 the = settings(__doc__)
 seed(the.seed)
