@@ -24,3 +24,13 @@ zhi: l2.png ## regenerate l2.png on compas
 
 l2.png: thesis.py pick.py fft1.py compas.csv ## thesis.py on compas -> l2.png
 	@python3 -B thesis.py compas
+
+MOOT ?= /Users/timm/gits/moot/optimize
+JOBS ?= 8
+OUT  := $(HOME)/tmp/leaning_de2.txt
+
+$(OUT): de2.py ## run de2 over all moot csvs -> $(OUT)
+	@mkdir -p $(dir $@)
+	@find $(MOOT) -name "*.csv" | \
+	  xargs -P$(JOBS) -n1 -I{} python3 -B de2.py -f {} --de > $@
+	@echo "wrote $@ ($$(wc -l < $@) lines)"

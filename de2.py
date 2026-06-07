@@ -7,7 +7,7 @@ Options:
  -R --Round   repr decimals     Round=2
  -b --budget  eval budget       budget=50
  -G --gens    number of gens    gens=5
- -N --NP      population size   NP=30
+ -N --NP      population size   NP=10
  -C --CR      crossover ratio   CR=0.9
  -F --F       mutation factor   F=0.8
  -K --K       reservoir cap     K=256
@@ -15,20 +15,28 @@ Options:
  -f --file    data file         file=../optimiz/auto93.csv
 """
 import sys, re
-from random import sample, choice, seed, randrange as randin
+from random import sample, choice, choices, seed
+from random import randrange as randin
 from random import random as rand
 
 class o(dict):
   __getattr__=dict.get; __setattr__=dict.__setitem__
   def __repr__(i):
-    return "{"+" ".join(f":{k} {v}" for k,v in i.items())+"}"
+    return "{"+" ".join(f":{k} {qty(v)}"
+                        for k,v in i.items())+"}"
+
+nump = lambda c: isinstance(c, list)
+symp = lambda c: isinstance(c, dict)
+
+def qty(v):
+  if isinstance(v, float):
+    return int(v) if int(v)==v else round(v, the.Round)
+  return v
 
 # ## data -------------------------------------------------------
 def Data(src):
-  data = o(x=[], y=[], goal={}, cols={}, rows=[],
-           stale=False)
-  src = iter(src)
-  dataHead(data, next(src))
+  data = o(x=[], y=[], goal={}, cols={}, rows=[], stale=False)
+  dataHead(data, next(src := iter(src)))
   for v in src: dataAdd(data, v)
   return data
 
@@ -42,7 +50,7 @@ def dataHead(data, row):
     elif s[-1] != "X": data.x += [at]
 
 def dataKeep(col, v, n):
-  if isinstance(col, dict): col[v] = col.get(v, 0) + 1
+  if symp(col): col[v] = col.get(v, 0) + 1
   elif len(col) < the.K: col.append(v)
   else:
     j = randin(n)
@@ -58,7 +66,7 @@ def dataAdd(data, row):
 def ok(data):
   if data.stale:
     for col in data.cols.values():
-      if isinstance(col, list): col.sort()
+      if nump(col): col.sort()
     data.stale = False
   return data
 
@@ -80,7 +88,7 @@ def distx(data, row1, row2):
   for at in data.x:
     n += 1; v1, v2 = row1[at], row2[at]
     if v1=="?" and v2=="?": s += 1; continue
-    if isinstance(data.cols[at], dict):
+    if symp(data.cols[at]):
       s += 0 if v1==v2 else 1
     else:
       v1, v2 = norm(data,at,v1), norm(data,at,v2)
@@ -91,6 +99,16 @@ def distx(data, row1, row2):
 
 def nearest(data, rows, row):
   return min(rows, key=lambda row2: distx(data, row, row2))
+
+def guess(data):
+  return [choices(list(c),list(c.values()))[0]
+          if symp(c) else choice(c)
+          for c in data.cols.values()]
+
+def mate(data):
+  r1, r2 = choice(data.rows), choice(data.rows)
+  return [r1[at] if rand()<.5 else r2[at]
+          for at in range(len(data.names))]
 
 # ## de ---------------------------------------------------------
 def mutate(a, b, c):
@@ -164,15 +182,16 @@ def cli(the, doc, egs):
 # ## egs --------------------------------------------------------
 def test_de():
   data = Data(csv(the.file))
-  r=lambda n:round(n,the.Round)
-  a, b = [], []
+  a, b, c = [], [], []
   for _ in range(the.budget):
-    pop = sample(data.rows, min(the.NP, len(data.rows)))
     ref = sample(data.rows, min(the.O, len(data.rows)))
     y = lambda r: disty(data, nearest(data, ref, r))
-    a += [y(de(data.x, pop, y))]
-    b += [min(disty(data, r) for r in ref)]
-  print(r(mu(a)), r(mu(b)), r(mu(a)  - mu(b)))
+    popA = [mate(data) for _ in range(the.NP)]
+    popB = sample(data.rows, min(the.NP, len(data.rows)))
+    a += [y(de(data.x, popA, y))]
+    b += [y(de(data.x, popB, y))]
+    c += [min(disty(data, r) for r in ref)]
+  print(qty(mu(a)), qty(mu(b)), qty(mu(c)), the.file)
 
 the = settings(__doc__)
 seed(the.seed)
