@@ -18,7 +18,8 @@ Options:
  -F --F       mutation factor    F=0.8
  -f --file    data file          file=../optimiz/auto93.csv
 """
-import math, sys, re
+import sys, re
+from math import exp
 from random import shuffle,sample,choice,seed
 from random import random as rand
 from random import randrange as randin
@@ -27,7 +28,7 @@ BIG = 1E32
 # ## constructors -----------------------------------------------
 def Num(txt="", at=0):
   return o(it=Num, at=at, txt=txt, n=0, mu=0, m2=0, sd=0,
-           lo=BIG, hi=-BIG, goal=0 if txt.endswith("-") else 1)
+           goal=0 if txt.endswith("-") else 1)
 
 def Sym(txt="", at=0):
   return o(it=Sym, at=at, txt=txt, n=0, has={})
@@ -53,13 +54,11 @@ def add(i, v):
   elif v == "?": pass
   elif i.it is Sym:
     i.n += 1; i.has[v] = i.has.get(v, 0) + 1
-  else:                                # add a number
+  elif i.it is Num: 
     i.n += 1; d = v - i.mu
     i.mu += d / i.n
     i.m2 += d * (v - i.mu)
     i.sd = (i.m2/(i.n-1))**0.5 if i.n > 1 else 0
-    if v < i.lo: i.lo = v
-    if v > i.hi: i.hi = v
   return v
 
 def adds(src, it=None):
@@ -84,7 +83,7 @@ def de(data, pop):
   for k in range(the.gens * len(pop)):
     if len(lab) > the.budget: break
     a, b, c = choice(pop), choice(pop), choice(pop)
-    r, new  = choice(xs), a[:]              # r = forced-change dim
+    r, new  = choice(xs), a[:]            
     for j in xs:
       if j == r or rand() < the.CR:
         new[j] = mutate(a[j], b[j], c[j])
@@ -102,7 +101,7 @@ def mutate(a,b,c):
 def norm(num, v):
   if v=="?": return v
   z = (v - num.mu) / (num.sd + 1/BIG)
-  return 1 / (1 + math.exp(-1.702 * max(-3, min(3, z))))
+  return 1 / (1 + exp(-1.7 * max(-3, min(3, z))))
 
 def disty(data, row):
   s, n, p = 0, 0, the.p
@@ -181,7 +180,7 @@ def test_de():
   a=Num()
   b=Num()
   for _ in range(the.budget):
-     pop = sample(d.rows, min(the.NP, the.budget))
+     pop = sample(d.rows, min(the.NP, len(d.rows)))
      add(a, disty(d,de(d,pop)))
      add(b, min(disty(d,r) for r in pop))
   print(onum(a.mu),round(a.mu- b.mu,2))
