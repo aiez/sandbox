@@ -10,7 +10,7 @@ from a docstring, lets `-k val` (first letter) override.
 """
 import math, random, re, sys
 
-BIG, TINY = math.inf, 1e-30
+BIG = 1E32
 
 class o(dict):
   __getattr__=dict.get; __setattr__=dict.__setitem__
@@ -39,33 +39,40 @@ def opts(doc):                   # key=val defaults; -k override
   for k, v in re.findall(r"(\w+)=(\S+)", doc):
     the[k] = coerce(v)
   for k in list(the):
-    if ("-" + k[0]) in sys.argv:
-      the[k] = coerce(sys.argv[sys.argv.index("-"+k[0]) + 1])
+    for flag,val in zip(sys.argv,sys.argv[1:]):
+      if ("-" + k[0]) == flag:
+        the[k] = coerce(val)
   return the
 
 # ## data -------------------------------------------------
-def Data(src):
-  data = o(x=[], y=[], goal={}, cols={}, rows=[])
-  src = iter(src)
-  data0(data, next(src))
-  for v in src: adds(data, v)
-  return data
+def Num(at): return (0,0,0,-BIG)
+def Sym()  : return {}
+def symp(x): return isinstance(x,dict)
 
-def data0(data, row):            # init cols from header row
-  data.names = row
-  for at, s in enumerate(row):
-    data.cols[at] = {} if s[0].islower() else (0, 0, 0)
-    if s[-1] in "-+!":
-      data.y += [at]
-      data.goal[at] = 0 if s[-1]=="-" else 1
-    elif s[-1] != "X": data.x += [at]
+def Data(src):
+  def roles(names):       
+    i.names = names
+    for at, s in enumerate(names):
+      a,z = s[0], s[-1]
+      i.cols[at] = Sym() if a.islower() else Num()
+      if z in "-+!":
+        i.y += [at]
+        i.goal[at] = z=="+" 
+      elif z != "X": i.x += [at]
+      if z=="!": i.klass=at
+
+  i = o(x=[], y=[], goal={}, klass=None, cols={}, rows=[])
+  src = iter(src)
+  roles(next(src))
+  for v in src: adds(i, v)
+  return i
 
 def adds(data, row):             # add one row to a Data
   data.rows += [row]
   for at, v in enumerate(row):
     data.cols[at] = add(data.cols[at], v)
 
-def clone(data, rows):
+def clone(data, rows=[]):
   return Data([data.names] + rows)
 
 # ## stat -------------------------------------------------
@@ -74,7 +81,7 @@ def add(c, v, w=1):              # w=+1 grow, w=-1 shrink
   if isinstance(c, dict):
     c[v] = c.get(v, 0) + w
     return c
-  n, mu, m2 = c
+  n, mu, m2, hi, at= c
   n += w
   if n <= 0: return (0, 0, 0)
   d   = v - mu
@@ -87,7 +94,7 @@ def norm(data, at, v):           # 0..1 logistic of z (~CDF)
   if v == "?": return v
   n, mu, m2 = data.cols[at]
   sd = (m2/(n-1))**.5 if n > 1 else 0
-  z  = (v - mu) / (sd + TINY)
+  z  = (v - mu) / (sd + 1/BIG)
   return 1 / (1 + math.exp(-1.7 * max(-3, min(3, z))))
 
 def disty(data, row):            # d2h: distance to heaven
