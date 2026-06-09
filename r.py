@@ -15,33 +15,20 @@ from math import sqrt, exp
 from types import SimpleNamespace as o
 BIG = 1E32
 
-def of(z):
-  for f in (int, float):
-    try: return f(z)
-    except: pass
-  z = z.strip()
-  return {'True':True,'False':False,'None':None}.get(z, z)
-
-the=o(**{k:of(v) for k,v in re.findall(r"(\w+)=(\S+)", __doc__)})
-
-# TODO: generalize y-target beyond optimization (disty / d2h):
-#   - regression:     y = a numeric column; leaf mu predicts it
-#   - classification: y = class likelihood; score by entropy/gini not m2
-#   - optimization:   y = disty (current); multi-objective d2h
-
-#-- ------------------------------------------------------------
+#-- -------------------------------------------------------------
 def symp(x): return isinstance(x,dict)
 def Sym()  : return {}
-def Num()  : return (0,0,-BIG,0)
+def Num()  : return (0,0,0)       # (n, mu, m2)
 
-def sd(num): 
-  m2, n= num[1], num[-1]
+def sd(num):
+  n, m2 = num[0], num[2]
   return 0 if n < 2 else sqrt(max(0, m2)/(n-1))
 
 def norm(num,v):
-  z = (v - num[0])/ (sd(num) + 1/BIG)
+  z = (v - num[1])/ (sd(num) + 1/BIG)
   return 1/(1+ exp(-1.7*max(-3, min(3, z))))
 
+#-- -------------------------------------------------------------
 def Data(src=[]):
   def roles(names):
     i.names = names
@@ -60,8 +47,6 @@ def Data(src=[]):
   for row in src: adds(i,row)
   return i
 
-def clone(data, rows=[]): return Data([data.names] + rows)
-
 def adds(data, row, w=1):
   (data.rows.append if w==1 else data.rows.remove)(row)
   for at, v in enumerate(row):
@@ -70,62 +55,51 @@ def adds(data, row, w=1):
 def add(c, v, w=1):
   if v == "?": return c
   if symp(c): c[v] = c.get(v, 0) + w; return c
-  mu, m2, hi, n = c
+  n, mu, m2 = c
   n += w
   if n <= 0: return Num()
   d   = v - mu
   mu += w * d / n
   m2 += w * d * (v - mu)
-  return (mu, m2, max(hi,v), n)
+  return (n, mu, m2)
 
-def stat(num): return (num[-1], num[0], num[1])
-
+#-- -------------------------------------------------------------
 def cuts(data, rows, y):
   ys = [y(r) for r in rows]
   for at in data.x:
-    c, bins, all, hi = data.cols[at], {}, Num(), {}
+    c, tot, bins, hi = data.cols[at], Num(), {}, {}
     for r, y1 in zip(rows, ys):
       if (v := r[at]) == "?": continue
       k  = v if symp(c) else int(the.bins*norm(c,v))
       bins[k] = add(bins.get(k) or Num(), y1)
-      all     = add(all, y1)
+      tot     = add(tot, y1)
       hi[k]   = v if symp(c) else max(hi.get(k, -BIG), v)
-    yield from (symCuts if symp(c) else numCuts)(bins, all, hi, at)
+    yield from (symCuts if symp(c) else numCuts)(bins,tot,hi,at)
 
-def symCuts(bins, all, hi, at):
+def symCuts(bins, tot, hi, at):
   for k, l in bins.items():
-    score = l[1] + merge(all, l, -1)[1]
-    yield (score, at, hi[k], hi[k], stat(l))
+    score = l[2] + merge(tot, l, -1)[2]
+    yield (score, at, hi[k], hi[k], l)
 
-def numCuts(bins, all, hi, at):
+def numCuts(bins, tot, hi, at):
   l = Num()
   for k in sorted(bins)[:-1]:
     l = merge(l, bins[k])
-    score = l[1] + merge(all, l, -1)[1]
-    yield (score, at, -BIG, hi[k], stat(l))
+    score = l[2] + merge(tot, l, -1)[2]
+    yield (score, at, -BIG, hi[k], l)
 
-def merge(n1, n2, w=1):          
+def merge(n1, n2, w=1):
   if symp(n1):
      return {k: n1.get(k,0) + w*n2.get(k,0) for k in n1 | n2}
-  (amu,am2,ahi,an), (bmu,bm2,bhi,bn) = n1, n2
+  (an,amu,am2), (bn,bmu,bm2) = n1, n2
   n = an + w*bn
   if n <= 0: return Num()
   mu = (an*amu + w*bn*bmu) / n
   d  = bmu - amu
   m2 = am2 + w*bm2 + w*d*d*an*bn / n
-  return (mu, m2, max(ahi, bhi) if w==1 else -BIG, n)
+  return (n, mu, m2)
 
-def csv(file):
-  for ln in open(file):
-    ln = ln.strip()
-    if ln and ln[0] != "#":
-      yield [of(x) for x in ln.split(",")]
-
-def qty(v):
-  if isinstance(v, float):
-    return int(v) if int(v)==v else round(v, the.Round)
-  return v
-
+#-- -------------------------------------------------------------
 def disty(data, row):
   p, s, n = the.p, 0, 0
   for at in data.y:
@@ -137,10 +111,12 @@ def disty(data, row):
 def statOf(rows, y):
   s = Num()
   for r in rows: s = add(s, y(r))
-  return stat(s)
+  return s
 
-def rest(rows, at, lo, hi):      # rows the cut rejects (the recurse-on set)
-  return [r for r in rows if (v:=r[at]) != "?" and not (lo <= v <= hi)]
+def has(v, lo, hi): return v == "?" or lo <= v <= hi 
+
+def rest(rows, at, lo, hi):    
+  return [r for r in rows if not has(r[at], lo, hi)]
 
 def splits(data, y, root):
   floor = len(root.rows)**.33
@@ -156,7 +132,7 @@ def grows(data, y, root, d=0):
   any = False
   if d < the.depth:
     for bit, nd, no in splits(data, y, root):
-      for bias, right in grows(clone(data, no), y, root, d+1):
+      for bias, right in grows(Data([data.names]+no),y,root,d+1):
         any = True
         yield str(bit)+bias, o(at=nd.at, lo=nd.lo, hi=nd.hi,
                                left=nd.left, right=right)
@@ -165,8 +141,7 @@ def grows(data, y, root, d=0):
 
 def predict(t, row):
   while not isinstance(t, tuple):
-    v = row[t.at]
-    t = t.left if v=="?" or t.lo <= v <= t.hi else t.right
+    t = t.left if has(row[t.at], t.lo, t.hi) else t.right
   return t[1]
 
 def tune(cands, rows, y):
@@ -186,10 +161,30 @@ def show(data, t):
   print("if %-30s then d2h %.2f n=%d" % (c, L[1], L[0]))
   show(data, t.right)
 
+#-- -------------------------------------------------------------
+def of(z):
+  for f in (int, float):
+    try: return f(z)
+    except: pass
+  z = z.strip()
+  return {'True':True,'False':False,'None':None}.get(z, z)
+
+def csv(file):
+  for ln in open(file):
+    ln = ln.strip()
+    if ln and ln[0] != "#":
+      yield [of(x) for x in ln.split(",")]
+
+def qty(v):
+  if isinstance(v, float):
+    return int(v) if int(v)==v else round(v, the.Round)
+  return v
+
+#-- -------------------------------------------------------------
 def test_cuts():
   data = Data(csv(the.file))
   y    = lambda r: disty(data, r)
-  for score, at, lo, hi, leaf in sorted(cuts(data, data.rows, y)):
+  for score, at, _, hi, _ in sorted(cuts(data, data.rows, y)):
     print("%8.3f  %-15s  %s" % (score, data.names[at], qty(hi)))
 
 def test_grows(repeats=10, k=100):
@@ -208,12 +203,16 @@ def test_grows(repeats=10, k=100):
 def test_trees():
   data = Data(csv(the.file))
   y    = lambda r: disty(data, r)
-  err  = lambda t: sum(abs(y(r)-predict(t,r)) for r in data.rows)/len(data.rows)
+  err  = lambda t: sum(abs(y(r)-predict(t,r)) 
+                       for r in data.rows)/len(data.rows)
   for i, (bias, t) in enumerate(grows(data, y, data), 1):
-    print("===== tree %2d   bias %-5s   err %.3f =====" % (i, bias, err(t)))
+    print("===== tree %2d   bias %-5s   err %.3f =====" % (
+         i, bias, err(t)))
     show(data, t)
     print()
 
+#-- -------------------------------------------------------------
+the=o(**{k:of(v) for k,v in re.findall(r"(\w+)=(\S+)", __doc__)})
 if __name__ == "__main__":
   random.seed(the.seed)
   if   "--cuts"  in sys.argv: test_cuts()
