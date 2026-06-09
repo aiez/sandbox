@@ -15,7 +15,7 @@ from math import sqrt, exp
 from types import SimpleNamespace as o
 BIG = 1E32
 
-#-- -------------------------------------------------------------
+#-- 1. Columns ---------------------------------------------
 def symp(x): return isinstance(x,dict)
 def Sym()  : return {}
 def Num()  : return (0,0,0)       # (n, mu, m2)
@@ -28,7 +28,7 @@ def norm(num,v):
   z = (v - num[1])/ (sd(num) + 1/BIG)
   return 1/(1+ exp(-1.7*max(-3, min(3, z))))
 
-#-- -------------------------------------------------------------
+#-- 2. Data ------------------------------------------------
 def Data(src=[]):
   def roles(names):
     i.names = names
@@ -63,7 +63,7 @@ def add(c, v, w=1):
   m2 += w * d * (v - mu)
   return (n, mu, m2)
 
-#-- -------------------------------------------------------------
+#-- 3. Discetization ---------------------------------------
 def cuts(data, rows, y):
   ys = [y(r) for r in rows]
   for at in data.x:
@@ -99,7 +99,7 @@ def merge(n1, n2, w=1):
   m2 = am2 + w*bm2 + w*d*d*an*bn / n
   return (n, mu, m2)
 
-#-- -------------------------------------------------------------
+#-- 4. build a tree ----------------------------------------
 def disty(data, row):
   p, s, n = the.p, 0, 0
   for at in data.y:
@@ -132,13 +132,14 @@ def grows(data, y, root, d=0):
   any = False
   if d < the.depth:
     for bit, nd, no in splits(data, y, root):
-      for bias, right in grows(Data([data.names]+no),y,root,d+1):
+      for bias,right in grows(Data([data.names]+no),y,root,d+1):
         any = True
         yield str(bit)+bias, o(at=nd.at, lo=nd.lo, hi=nd.hi,
                                left=nd.left, right=right)
   if not any:
     yield "", statOf(data.rows, y)
 
+#-- 5. use a tree ------------------------------------------
 def predict(t, row):
   while not isinstance(t, tuple):
     t = t.left if has(row[t.at], t.lo, t.hi) else t.right
@@ -161,7 +162,7 @@ def show(data, t):
   print("if %-30s then d2h %.2f n=%d" % (c, L[1], L[0]))
   show(data, t.right)
 
-#-- -------------------------------------------------------------
+#-- 6. io --------------------------------------------------
 def of(z):
   for f in (int, float):
     try: return f(z)
@@ -180,13 +181,7 @@ def qty(v):
     return int(v) if int(v)==v else round(v, the.Round)
   return v
 
-#-- -------------------------------------------------------------
-def test_cuts():
-  data = Data(csv(the.file))
-  y    = lambda r: disty(data, r)
-  for score, at, _, hi, _ in sorted(cuts(data, data.rows, y)):
-    print("%8.3f  %-15s  %s" % (score, data.names[at], qty(hi)))
-
+#-- 7. Dests/ demos ---------------------------------------
 def test_grows(repeats=10, k=100):
   import time
   rows = list(csv(the.file))
@@ -211,12 +206,11 @@ def test_trees():
     show(data, t)
     print()
 
-#-- -------------------------------------------------------------
+#-- 8. Start-up --------------------------------------------
 the=o(**{k:of(v) for k,v in re.findall(r"(\w+)=(\S+)", __doc__)})
 if __name__ == "__main__":
   random.seed(the.seed)
-  if   "--cuts"  in sys.argv: test_cuts()
-  elif "--grows" in sys.argv: test_grows()
+  if   "--grows" in sys.argv: test_grows()
   elif "--trees" in sys.argv: test_trees()
   else:
     data  = Data(csv(the.file))
