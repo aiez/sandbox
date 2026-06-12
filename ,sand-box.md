@@ -3,10 +3,10 @@
 
 
 
-### Leaning
+### Sand-box
 tricks for sampling lasrge space of inductive bias.
 
-http://tiny.cc/leaning
+http://tiny.cc/sand-box
 
 
 Run

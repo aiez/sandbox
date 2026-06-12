@@ -3,7 +3,7 @@
 # live in $(KONFIG)/Makefile
 KONFIG ?= ../konfig
 
-APP     := leaning
+APP     := sand-box
 MAIN    := thesis.py
 EXT     := py
 LANG    := python
@@ -17,7 +17,7 @@ $(KONFIG)/Makefile:
 	@test -f $@ || { echo "missing konfig: git clone http://tiny.cc/konfig $(KONFIG)"; exit 1; }
 include $(KONFIG)/Makefile
 
-## leaning-specific -------------------------------------------
+## sand-box-specific -------------------------------------------
 
 zhi: l2.png ## regenerate l2.png on compas
 	@echo "regenerated l2.png"
@@ -27,7 +27,7 @@ l2.png: thesis.py pick.py fft1.py compas.csv ## thesis.py on compas -> l2.png
 
 MOOT ?= /Users/timm/gits/moot/optimize
 JOBS ?= 8
-OUT  := $(HOME)/tmp/leaning_de2.txt
+OUT  := $(HOME)/tmp/sand-box_de2.txt
 
 $(OUT): de2.py ## run de2 over all moot csvs -> $(OUT)
 	@mkdir -p $(dir $@)
