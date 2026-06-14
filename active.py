@@ -163,11 +163,17 @@ def main():
   data = Data(csv(the.file))
   if "--spine" in sys.argv:
     model, lab = active(data)
-    print(f"{len(lab)} labels, spine depth {len(model.spine)}")
-    for i, s in enumerate(model.spine):
-      print(" %2d  col[%d] in [%s..%s] good=%-5s exit-mu %.3f"
-            % (i, s.at, s.lo, s.hi, s.goodYes, s.exit))
-    print(" final-mu %.3f" % model.final)
+    print("# elite spine: %s  (%d labels, depth %d)"
+          % (the.file, len(lab), len(model.spine)))
+    for s in model.spine:
+      nm = data.names[s.at]
+      if s.lo == s.hi:                          # Sym cue
+        c = f"{nm} {'!=' if s.goodYes else '=='} {s.lo}"
+      else:                                      # Num cue (lo=-BIG)
+        c = f"{nm} {'>' if s.goodYes else '<='} {round(s.hi, 2)}"
+      print("  if %-22s then d2h %.3f" % (c, s.exit))
+    print("  %-25s then d2h %.3f  <- best region"
+          % ("(else)", model.final))
     return
   e, s, r = holdout(data)
   print("elite %.0f  standard %.0f  random %.0f  (ezr acquire20 ~94)"
