@@ -25,7 +25,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent/"nuff"))
 from nuff import (o, csv, Data, clone, disty, norm, Num, Sym,
                   add, mix, isa)
 
-the = o(seed=1234567891, p=2, bins=7, start=8, grow=4,
+the = o(seed=1234567891, p=2, bins=7, start=8, grow=12,
         budget=50, check=5, leaf=3, repeats=20,
         file="../optimiz/auto93.csv")
 BIG = 1e32
