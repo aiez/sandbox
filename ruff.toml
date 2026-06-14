@@ -1,0 +1,3 @@
+# house style (see nuff/fft): terse one-liners on purpose.
+[lint]
+ignore = ["E701", "E702", "E731", "E741", "E401"]
