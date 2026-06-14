@@ -125,6 +125,17 @@ def leafmu(node, row):
            else node.right
   return node.mu
 
+def showTree(data, t, depth=0, tag=""):
+  pad = "|  " * depth
+  if t.at is None:
+    print(f"{pad}{tag}d2h {t.mu:.3f}  n={t.n}"); return
+  nm = data.names[t.at]
+  cut = (f"{nm} == {t.lo}" if t.lo == t.hi
+         else f"{nm} <= {round(t.hi, 2)}")
+  print(f"{pad}{tag}{cut} ?   (n={t.n} d2h {t.mu:.3f})")
+  showTree(data, t.left,  depth + 1, "yes  ")
+  showTree(data, t.right, depth + 1, "no   ")
+
 # ---- hold-out win harness (ezr metric) ------------------------
 def wins(data):
   ys = sorted(disty(data, r) for r in data.rows)
@@ -174,6 +185,13 @@ def main():
       print("  if %-22s then d2h %.3f" % (c, s.exit))
     print("  %-25s then d2h %.3f  <- best region"
           % ("(else)", model.final))
+    return
+  if "--tree" in sys.argv:
+    model, lab = active(data)
+    std = grow(data, lab, memo(lambda r: disty(data, r)))
+    print("# standard tree: %s  (%d acquired labels)"
+          % (the.file, len(lab)))
+    showTree(data, std)
     return
   e, s, r = holdout(data)
   print("elite %.0f  standard %.0f  random %.0f  (ezr acquire20 ~94)"
