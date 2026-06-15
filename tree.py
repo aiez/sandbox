@@ -100,7 +100,7 @@ def treeShow(data, t):
   head = ["", "d2h", "n"] + ynm + ["tree"]
   out = [head]
   treeRows(data, t, min(mus), max(mus), out)
-  print(sho(out, ">"*(len(head)-1) + "<"))     # nums right, tree left
+  print(sho(out, ">"*(len(head)-1) + "<"))  # nums right, tree left
 
 if __name__ == "__main__":
   import sys, random
