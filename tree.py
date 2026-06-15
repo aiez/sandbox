@@ -13,47 +13,43 @@ distance-variance, splits on the best.
 Library-style (no global `the`): `leaf`, `bins` ride as kwargs.
 A Sym is a {value:count} dict, a Num a (n,mu,m2) tuple.
 """
-from nuff import o, Num, Sym, norm, add, mix, isa, BIG
+from nuff import o, Num, Sym, add, mix, isa, BIG
 
 def has(v, lo, hi): return v == "?" or lo <= v <= hi
 
-def tree2cut(data, rows, y, bins=7):
+def tree2cut(data, rows, y):
   "Yield (score, at, lo, hi, yes-Num, no-Num); mu_ = expecteds."
   ys = [y(r) for r in rows]
   for at in data.x:
-    col, tot, bin, hi = data.cols[at], Num(), {}, {}
+    sym, grp, tot = isa(data.cols[at], Sym), {}, Num()
     for r, z in zip(rows, ys):
-      if (v := r[at]) == "?": continue
-      k = v if isa(col, Sym) else int(bins * norm(col, v))
-      bin[k] = add(bin.get(k) or Num(), z)
-      tot, hi[k] = add(tot, z), (v if isa(col, Sym)
-                                 else max(hi.get(k, -BIG), v))
-    sym, yes = isa(col, Sym), Num()
-    for k in (bin if sym else sorted(bin)[:-1]):     # one yield
-      yes = bin[k] if sym else mix(yes, bin[k])
+      if (v := r[at]) != "?":
+        grp[v], tot = add(grp.get(v) or Num(), z), add(tot, z)
+    yes, keys = Num(), (list(grp) if sym else sorted(grp)[:-1])
+    for v in keys:                                   # one yield
+      yes = grp[v] if sym else mix(yes, grp[v])      # group vs prefix
       no  = mix(tot, yes, -1)
-      lo  = hi[k] if sym else -BIG
-      yield yes[2] + no[2], at, lo, hi[k], yes, no
+      yield yes[2] + no[2], at, (v if sym else -BIG), v, yes, no
 
-def tree2cuts(data, rows, y, leaf=3, bins=7):
+def tree2cuts(data, rows, y, leaf=3):
   "The lowest-variance cut (whole tuple), or None."
-  ok = (c for c in tree2cut(data, rows, y, bins) if c[4][0] >= leaf)
+  ok = (c for c in tree2cut(data, rows, y) if c[4][0] >= leaf)
   return min(ok, key=lambda c: c[0], default=None)
 
-def tree2(data, rows, y, leaf=3, bins=7, lvl=0):
+def tree2(data, rows, y, leaf=3, lvl=0):
   "Build a min-variance binary tree; leaves carry the disty mean."
   ys = [y(r) for r in rows]
   t = o(at=None, mu=sum(ys)/len(ys), n=len(rows))
   if len(rows) >= 2*leaf and lvl < 12 and \
-     (cut := tree2cuts(data, rows, y, leaf, bins)):
+     (cut := tree2cuts(data, rows, y, leaf)):
     at, lo, hi = cut[1:4]
     yes, no = [], []
     for r in rows:                                   # one pass
       (yes if has(r[at], lo, hi) else no).append(r)
     if len(yes) >= leaf and len(no) >= leaf:
       t.at, t.lo, t.hi = at, lo, hi
-      t.left  = tree2(data, yes, y, leaf, bins, lvl+1)
-      t.right = tree2(data, no,  y, leaf, bins, lvl+1)
+      t.left  = tree2(data, yes, y, leaf, lvl+1)
+      t.right = tree2(data, no,  y, leaf, lvl+1)
   return t
 
 def tree2predict(t, row):
