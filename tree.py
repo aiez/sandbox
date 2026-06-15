@@ -1,111 +1,15 @@
 #!/usr/bin/env python3 -B
-"""tree.py: a generic min-variance binary tree on nuff columns.
+"""tree.py: show nuff's min-variance tree on a 50-row sample.
 
-A companion to nuff: groups each x-column by value, scores cuts by
-child distance-variance, splits on the best.
-
-  treeCuts(data,rows,y)   yield candidate (score,at,lo,hi,yes,no)
-  treeCut(data,rows,y)    the best cut (whole tuple), or None
-  tree(data)              build the binary tree (yes/no kids)
-  treePredict(t,row)      leaf mean for a row
-  treeShow(data,t)        print it
-
-Library-style (no global `the`): `leaf`, `maxDepth` ride as kwargs.
-A Sym is a {value:count} dict, a Num a (n,mu,m2) tuple.
+The tree itself lives in nuff (tree, treeCut, treeCuts, treeShow,
+treePredict). This is just a demo runner over a sampled dataset.
 
  eg: python3 -B tree.py ../optimiz/auto93.csv   (needs ../nuff)
 """
-from nuff import (o, Num, Sym, add, mix, isa, BIG, Data, csv,
-                  disty, say, sho)
-
-def has(v, lo, hi): return v == "?" or lo <= v <= hi
-
-def treeCuts(data, rows, y):
-  "Yield (score, at, lo, hi, yes-Num, no-Num); mu_ = expecteds."
-  ys = [y(r) for r in rows]
-  for at in data.x:
-    sym, grp, tot = isa(data.cols[at], Sym), {}, Num()
-    for r, z in zip(rows, ys):
-      if (v := r[at]) != "?":
-        grp[v], tot = add(grp.get(v) or Num(), z), add(tot, z)
-    yes, keys = Num(), (list(grp) if sym else sorted(grp)[:-1])
-    for v in keys:                                   # one yield
-      yes = grp[v] if sym else mix(yes, grp[v])   # group|prefix
-      no  = mix(tot, yes, -1)
-      yield yes[2] + no[2], at, (v if sym else -BIG), v, yes, no
-
-def treeCut(data, rows, y, leaf=3):
-  "The lowest-variance cut (whole tuple), or None."
-  ok = (c for c in treeCuts(data, rows, y) if c[4][0] >= leaf)
-  return min(ok, key=lambda c: c[0], default=None)
-
-def tree(data, rows=None, y=None, leaf=3, lvl=0, maxDepth=12):
-  "Build a min-variance binary tree; leaves carry the disty mean."
-  rows = data.rows if rows is None else rows
-  y = y or (lambda r: disty(data, r))
-  ys = [y(r) for r in rows]
-  t = o(at=None, mu=sum(ys)/len(ys), n=len(rows),
-        ymid=[goalmid(data, rows, a) for a in data.y])
-  if len(rows) >= 2*leaf and lvl < maxDepth and \
-     (cut := treeCut(data, rows, y, leaf)):
-    at, lo, hi = cut[1:4]
-    yes, no = [], []
-    for r in rows:                                   # one pass
-      (yes if has(r[at], lo, hi) else no).append(r)
-    if len(yes) >= leaf and len(no) >= leaf:
-      t.at, t.lo, t.hi = at, lo, hi
-      t.left  = tree(data, yes, y, leaf, lvl+1, maxDepth)
-      t.right = tree(data, no,  y, leaf, lvl+1, maxDepth)
-  return t
-
-def treePredict(t, row):
-  "Walk to a leaf; return its mean."
-  while t.at is not None:
-    t = t.left if has(row[t.at], t.lo, t.hi) else t.right
-  return t.mu
-
-def treeCue(data, t):
-  "The split label, e.g. 'Clndrs <= 5' or 'origin == 2'."
-  nm = data.names[t.at]
-  return (f"{nm} == {say(t.lo)}" if t.lo == t.hi
-          else f"{nm} <= {say(t.hi)}")
-
-def goalmid(data, rows, at):
-  "Mean (Num) or mode (Sym) of goal col `at` over rows."
-  xs = [r[at] for r in rows if r[at] != "?"]
-  if not xs: return "?"
-  return (max(set(xs), key=xs.count) if isa(data.cols[at], Sym)
-          else sum(xs)/len(xs))
-
-def treeRows(data, t, best, worst, out, lvl=0, tag=""):
-  "Flatten the tree to [mark, d2h, n, goal-means..., tree-text]."
-  mark = "+" if t.at is None and t.mu == best else \
-         "-" if t.at is None and t.mu == worst else ""
-  cue = "" if t.at is None else treeCue(data, t)
-  txt = "|  "*lvl + tag + cue
-  out += [[mark, say(t.mu), say(t.n)]
-          + [say(v) for v in t.ymid] + [txt]]
-  if t.at is not None:
-    kids = [(t.left, "y "), (t.right, "n ")]
-    kids.sort(key=lambda kt: kt[0].mu)         # better (lo d2h) first
-    for kid, tag in kids:
-      treeRows(data, kid, best, worst, out, lvl+1, tag)
-
-def treeShow(data, t):
-  "+/- best/worst leaf, d2h, n, goal means, then the tree."
-  mus = []
-  def leaves(t):
-    if t.at is None: mus.append(t.mu)
-    else: leaves(t.left); leaves(t.right)
-  leaves(t)
-  ynm = [data.names[a] for a in data.y]
-  head = ["", "d2h", "n"] + ynm + ["tree"]
-  out = [head]
-  treeRows(data, t, min(mus), max(mus), out)
-  print(sho(out, ">"*(len(head)-1) + "<"))  # nums>, tree<
+import sys, random
+from nuff import Data, csv, tree, treeShow
 
 if __name__ == "__main__":
-  import sys, random
   random.seed(1)
   f = sys.argv[1] if sys.argv[1:] else "../optimiz/auto93.csv"
   rows = list(csv(f))
