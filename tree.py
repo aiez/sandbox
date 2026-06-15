@@ -13,14 +13,12 @@ distance-variance, splits on the best.
 Library-style (no global `the`): `leaf`, `bins` ride as kwargs.
 A Sym is a {value:count} dict, a Num a (n,mu,m2) tuple.
 """
-from nuff import o, Num, Sym, norm, add, mix, isa
-
-BIG = 1e32
+from nuff import o, Num, Sym, norm, add, mix, isa, BIG
 
 def has(v, lo, hi): return v == "?" or lo <= v <= hi
 
 def tree2cut(data, rows, y, bins=7):
-  "Yield (score, at, lo, hi, bin-Num) candidate splits."
+  "Yield (score, at, lo, hi, yes-Num, no-Num); mu_ = expecteds."
   ys = [y(r) for r in rows]
   for at in data.x:
     col, tot, bin, hi = data.cols[at], Num(), {}, {}
@@ -30,17 +28,17 @@ def tree2cut(data, rows, y, bins=7):
       bin[k] = add(bin.get(k) or Num(), z)
       tot, hi[k] = add(tot, z), (v if isa(col, Sym)
                                  else max(hi.get(k, -BIG), v))
-    sym, left = isa(col, Sym), Num()
+    sym, yes = isa(col, Sym), Num()
     for k in (bin if sym else sorted(bin)[:-1]):     # one yield
-      left = bin[k] if sym else mix(left, bin[k])
-      lo = hi[k] if sym else -BIG
-      yield left[2] + mix(tot, left, -1)[2], at, lo, hi[k], left
+      yes = bin[k] if sym else mix(yes, bin[k])
+      no  = mix(tot, yes, -1)
+      lo  = hi[k] if sym else -BIG
+      yield yes[2] + no[2], at, lo, hi[k], yes, no
 
 def tree2cuts(data, rows, y, leaf=3, bins=7):
-  "The lowest-variance cut whose bin holds >= leaf rows, or None."
+  "The lowest-variance cut (whole tuple), or None."
   ok = (c for c in tree2cut(data, rows, y, bins) if c[4][0] >= leaf)
-  return (best := min(ok, key=lambda c: c[0], default=None)) and \
-         best[1:4]
+  return min(ok, key=lambda c: c[0], default=None)
 
 def tree2(data, rows, y, leaf=3, bins=7, lvl=0):
   "Build a min-variance binary tree; leaves carry the disty mean."
@@ -48,7 +46,7 @@ def tree2(data, rows, y, leaf=3, bins=7, lvl=0):
   t = o(at=None, mu=sum(ys)/len(ys), n=len(rows))
   if len(rows) >= 2*leaf and lvl < 12 and \
      (cut := tree2cuts(data, rows, y, leaf, bins)):
-    at, lo, hi = cut
+    at, lo, hi = cut[1:4]
     yes, no = [], []
     for r in rows:                                   # one pass
       (yes if has(r[at], lo, hi) else no).append(r)
