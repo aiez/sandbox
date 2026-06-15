@@ -84,13 +84,12 @@ def treeRows(data, t, best, worst, out, lvl=0, tag=""):
   "Flatten the tree to [mark, d2h, n, goal-means..., tree-text]."
   mark = "+" if t.at is None and t.mu == best else \
          "-" if t.at is None and t.mu == worst else ""
-  txt = "|  "*lvl + tag + ("leaf" if t.at is None
-                           else treeCue(data, t) + " ?")
+  txt = "|  "*lvl + tag + ("" if t.at is None else treeCue(data, t))
   out += [[mark, dot(t.mu), say(t.n)]
           + [ymean(data, t.rows, a) for a in data.y] + [txt]]
   if t.at is not None:
-    treeRows(data, t.left,  best, worst, out, lvl+1, "yes ")
-    treeRows(data, t.right, best, worst, out, lvl+1, "no  ")
+    treeRows(data, t.left,  best, worst, out, lvl+1, "y ")
+    treeRows(data, t.right, best, worst, out, lvl+1, "n ")
 
 def treeShow(data, t):
   "+/- best/worst leaf, d2h, n, goal means, then the tree."
@@ -105,8 +104,8 @@ def treeShow(data, t):
   just = ">" * (len(head)-1) + "<"           # numbers right, tree left
   wide = [max(len(r[c]) for r in out) for c in range(len(just))]
   for r in out:
-    print(" ".join((s.rjust(wide[c]) if just[c] == ">"
-                    else s.ljust(wide[c])) for c, s in enumerate(r)))
+    print("  ".join((s.rjust(wide[c]) if just[c] == ">"
+                     else s) for c, s in enumerate(r)))
 
 if __name__ == "__main__":
   import sys, random
