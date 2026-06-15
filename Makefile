@@ -34,3 +34,9 @@ $(OUT): de2.py ## run de2 over all moot csvs -> $(OUT)
 	@find $(MOOT) -name "*.csv" | \
 	  xargs -P$(JOBS) -n1 -I{} python3 -B de2.py -f {} --de > $@
 	@echo "wrote $@ ($$(wc -l < $@) lines)"
+
+trees: tree.py ## min-var tree on a 50-row sample of every optimiz csv
+	@for f in ../optimiz/*.csv; do \
+	  echo "==== $$f ===="; \
+	  PYTHONPATH=../nuff python3 -B tree.py "$$f" || echo "FAIL $$f"; \
+	done
