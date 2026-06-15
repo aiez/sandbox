@@ -15,7 +15,8 @@ A Sym is a {value:count} dict, a Num a (n,mu,m2) tuple.
 
  eg: python3 -B tree.py ../optimiz/auto93.csv   (needs ../nuff)
 """
-from nuff import o, Num, Sym, add, mix, isa, BIG, Data, csv, disty, say
+from nuff import (o, Num, Sym, add, mix, isa, BIG, Data, csv,
+                  disty, say, sho)
 
 def has(v, lo, hi): return v == "?" or lo <= v <= hi
 
@@ -101,11 +102,7 @@ def treeShow(data, t):
   head = ["", "d2h", "n"] + [data.names[a] for a in data.y] + ["tree"]
   out = [head]
   treeRows(data, t, min(mus), max(mus), out)
-  just = ">" * (len(head)-1) + "<"           # numbers right, tree left
-  wide = [max(len(r[c]) for r in out) for c in range(len(just))]
-  for r in out:
-    print("  ".join((s.rjust(wide[c]) if just[c] == ">"
-                     else s) for c, s in enumerate(r)))
+  print(sho(out, ">" * (len(head)-1) + "<"))   # nums right, tree left
 
 if __name__ == "__main__":
   import sys, random
