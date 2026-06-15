@@ -30,7 +30,7 @@ def treeCuts(data, rows, y):
         grp[v], tot = add(grp.get(v) or Num(), z), add(tot, z)
     yes, keys = Num(), (list(grp) if sym else sorted(grp)[:-1])
     for v in keys:                                   # one yield
-      yes = grp[v] if sym else mix(yes, grp[v])      # group vs prefix
+      yes = grp[v] if sym else mix(yes, grp[v])   # group|prefix
       no  = mix(tot, yes, -1)
       yield yes[2] + no[2], at, (v if sym else -BIG), v, yes, no
 
@@ -44,7 +44,8 @@ def tree(data, rows=None, y=None, leaf=3, lvl=0, maxDepth=12):
   rows = data.rows if rows is None else rows
   y = y or (lambda r: disty(data, r))
   ys = [y(r) for r in rows]
-  t = o(at=None, mu=sum(ys)/len(ys), n=len(rows), rows=rows)
+  t = o(at=None, mu=sum(ys)/len(ys), n=len(rows),
+        ymid=[goalmid(data, rows, a) for a in data.y])
   if len(rows) >= 2*leaf and lvl < maxDepth and \
      (cut := treeCut(data, rows, y, leaf)):
     at, lo, hi = cut[1:4]
@@ -69,25 +70,21 @@ def treeCue(data, t):
   return (f"{nm} == {say(t.lo)}" if t.lo == t.hi
           else f"{nm} <= {say(t.hi)}")
 
-def dot(x):
-  "d2h at 2 places, no leading zero: 0.332 -> .33"
-  s = say(round(x, 2))
-  return s[1:] if s[:2] == "0." else s
-
-def ymean(data, rows, at):
-  "Mean (Num) or mode (Sym) of goal col `at` over rows, via say."
+def goalmid(data, rows, at):
+  "Mean (Num) or mode (Sym) of goal col `at` over rows."
   xs = [r[at] for r in rows if r[at] != "?"]
   if not xs: return "?"
-  return say(max(set(xs), key=xs.count) if isa(data.cols[at], Sym)
-             else sum(xs)/len(xs))
+  return (max(set(xs), key=xs.count) if isa(data.cols[at], Sym)
+          else sum(xs)/len(xs))
 
 def treeRows(data, t, best, worst, out, lvl=0, tag=""):
   "Flatten the tree to [mark, d2h, n, goal-means..., tree-text]."
   mark = "+" if t.at is None and t.mu == best else \
          "-" if t.at is None and t.mu == worst else ""
-  txt = "|  "*lvl + tag + ("" if t.at is None else treeCue(data, t))
-  out += [[mark, dot(t.mu), say(t.n)]
-          + [ymean(data, t.rows, a) for a in data.y] + [txt]]
+  cue = "" if t.at is None else treeCue(data, t)
+  txt = "|  "*lvl + tag + cue
+  out += [[mark, say(t.mu), say(t.n)]
+          + [say(v) for v in t.ymid] + [txt]]
   if t.at is not None:
     treeRows(data, t.left,  best, worst, out, lvl+1, "y ")
     treeRows(data, t.right, best, worst, out, lvl+1, "n ")
@@ -99,15 +96,16 @@ def treeShow(data, t):
     if t.at is None: mus.append(t.mu)
     else: leaves(t.left); leaves(t.right)
   leaves(t)
-  head = ["", "d2h", "n"] + [data.names[a] for a in data.y] + ["tree"]
+  ynm = [data.names[a] for a in data.y]
+  head = ["", "d2h", "n"] + ynm + ["tree"]
   out = [head]
   treeRows(data, t, min(mus), max(mus), out)
-  print(sho(out, ">" * (len(head)-1) + "<"))   # nums right, tree left
+  print(sho(out, ">"*(len(head)-1) + "<"))     # nums right, tree left
 
 if __name__ == "__main__":
   import sys, random
   random.seed(1)
-  f = sys.argv[1] if len(sys.argv) > 1 else "../optimiz/auto93.csv"
+  f = sys.argv[1] if sys.argv[1:] else "../optimiz/auto93.csv"
   rows = list(csv(f))
   d = Data([rows[0]] + random.choices(rows[1:], k=50))
   print(f"# {f}")
