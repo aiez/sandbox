@@ -86,8 +86,10 @@ def treeRows(data, t, best, worst, out, lvl=0, tag=""):
   out += [[mark, say(t.mu), say(t.n)]
           + [say(v) for v in t.ymid] + [txt]]
   if t.at is not None:
-    treeRows(data, t.left,  best, worst, out, lvl+1, "y ")
-    treeRows(data, t.right, best, worst, out, lvl+1, "n ")
+    kids = [(t.left, "y "), (t.right, "n ")]
+    kids.sort(key=lambda kt: kt[0].mu)         # better (lo d2h) first
+    for kid, tag in kids:
+      treeRows(data, kid, best, worst, out, lvl+1, tag)
 
 def treeShow(data, t):
   "+/- best/worst leaf, d2h, n, goal means, then the tree."
