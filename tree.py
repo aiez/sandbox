@@ -15,7 +15,7 @@ A Sym is a {value:count} dict, a Num a (n,mu,m2) tuple.
 
  eg: python3 -B tree.py ../optimiz/auto93.csv   (needs ../nuff)
 """
-from nuff import o, Num, Sym, add, mix, isa, BIG, Data, csv, disty
+from nuff import o, Num, Sym, add, mix, isa, BIG, Data, csv, disty, say
 
 def has(v, lo, hi): return v == "?" or lo <= v <= hi
 
@@ -43,7 +43,7 @@ def tree(data, rows=None, y=None, leaf=3, lvl=0, maxDepth=12):
   rows = data.rows if rows is None else rows
   y = y or (lambda r: disty(data, r))
   ys = [y(r) for r in rows]
-  t = o(at=None, mu=sum(ys)/len(ys), n=len(rows))
+  t = o(at=None, mu=sum(ys)/len(ys), n=len(rows), rows=rows)
   if len(rows) >= 2*leaf and lvl < maxDepth and \
      (cut := treeCut(data, rows, y, leaf)):
     at, lo, hi = cut[1:4]
@@ -62,17 +62,51 @@ def treePredict(t, row):
     t = t.left if has(row[t.at], t.lo, t.hi) else t.right
   return t.mu
 
-def treeShow(data, t, lvl=0, tag=""):
-  "Print the tree, yes/no branches indented."
-  pad = "|  " * lvl
-  if t.at is None:
-    print(f"{pad}{tag}d2h {t.mu:.3f}  n={t.n}"); return
+def treeCue(data, t):
+  "The split label, e.g. 'Clndrs <= 5' or 'origin == 2'."
   nm = data.names[t.at]
-  c = (f"{nm} == {t.lo}" if t.lo == t.hi
-       else f"{nm} <= {round(t.hi, 2)}")
-  print(f"{pad}{tag}{c} ?   (n={t.n} d2h {t.mu:.3f})")
-  treeShow(data, t.left,  lvl+1, "yes  ")
-  treeShow(data, t.right, lvl+1, "no   ")
+  return (f"{nm} == {say(t.lo)}" if t.lo == t.hi
+          else f"{nm} <= {say(t.hi)}")
+
+def dot(x):
+  "d2h at 2 places, no leading zero: 0.332 -> .33"
+  s = say(round(x, 2))
+  return s[1:] if s[:2] == "0." else s
+
+def ymean(data, rows, at):
+  "Mean (Num) or mode (Sym) of goal col `at` over rows, via say."
+  xs = [r[at] for r in rows if r[at] != "?"]
+  if not xs: return "?"
+  return say(max(set(xs), key=xs.count) if isa(data.cols[at], Sym)
+             else sum(xs)/len(xs))
+
+def treeRows(data, t, best, worst, out, lvl=0, tag=""):
+  "Flatten the tree to [mark, d2h, n, goal-means..., tree-text]."
+  mark = "+" if t.at is None and t.mu == best else \
+         "-" if t.at is None and t.mu == worst else ""
+  txt = "|  "*lvl + tag + ("leaf" if t.at is None
+                           else treeCue(data, t) + " ?")
+  out += [[mark, dot(t.mu), say(t.n)]
+          + [ymean(data, t.rows, a) for a in data.y] + [txt]]
+  if t.at is not None:
+    treeRows(data, t.left,  best, worst, out, lvl+1, "yes ")
+    treeRows(data, t.right, best, worst, out, lvl+1, "no  ")
+
+def treeShow(data, t):
+  "+/- best/worst leaf, d2h, n, goal means, then the tree."
+  mus = []
+  def leaves(t):
+    if t.at is None: mus.append(t.mu)
+    else: leaves(t.left); leaves(t.right)
+  leaves(t)
+  head = ["", "d2h", "n"] + [data.names[a] for a in data.y] + ["tree"]
+  out = [head]
+  treeRows(data, t, min(mus), max(mus), out)
+  just = ">" * (len(head)-1) + "<"           # numbers right, tree left
+  wide = [max(len(r[c]) for r in out) for c in range(len(just))]
+  for r in out:
+    print(" ".join((s.rjust(wide[c]) if just[c] == ">"
+                    else s.ljust(wide[c])) for c, s in enumerate(r)))
 
 if __name__ == "__main__":
   import sys, random
