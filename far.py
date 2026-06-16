@@ -33,13 +33,13 @@ def memo(fn):
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def poles(data, rows, y):
+def poles(d, rows, y):
   "FastMap poles O(2N), west=better; return east, west, gap."
-  far = lambda r: max(rows, key=lambda z: distx(data, z, r))
+  far = lambda r: max(rows, key=lambda z: d(z, r))
   east = far(rows[0])
   west = far(east)
   if y(east) < y(west): east, west = west, east     # west = better
-  return east, west, distx(data, east, west) + TINY
+  return east, west, d(east, west) + TINY
 
 def landscape(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
@@ -51,7 +51,7 @@ def landscape(data):
     for r in unlab[:the.grow]: y(r)                   # eval grow
     lab = [r for r in rows if r in y.cache]
     if len(rows) < 2*the.leaf or len(lab) < 2: break  # region/poles
-    east, west, c = poles(data, lab, y)
+    east, west, c = poles(d, lab, y)
     x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
     rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]  # best
   return list(y.cache)
