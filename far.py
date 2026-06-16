@@ -55,17 +55,16 @@ def stop(rows, here, done):
 
 def active1(data, rows, y):
   "FastMap descent: poles from labelled, keep best 2/3, recurse."
-  done = y.cache                               # labelled = cached
-  here = seen(rows, done)
-  if stop(rows, here, done): return seen(data.rows, done)
+  here = seen(rows, y.cache)                    # labelled = cached
+  if stop(rows, here, y.cache): return seen(data.rows, y.cache)
   d = lambda r1, r2: distx(data, r1, r2)
   east, west = poles(data, here)
   if y(east) < y(west): east, west = west, east  # west = better
   c = distx(data, east, west) + TINY
   x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
   kept = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
-  for r in unseen(kept, done)[:the.grow]:
-    if len(done) < the.budget: y(r)                 # label grow more
+  for r in unseen(kept, y.cache)[:the.grow]:
+    if len(y.cache) < the.budget: y(r)              # label grow more
   return active1(data, kept, y)
 
 # ---- hold-out win (ezr metric) --------------------------------
