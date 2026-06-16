@@ -30,36 +30,37 @@ def memo(fn):
     return c[k]
   return f
 
-# ---- FastMap acquisition --------------------------------------
-def poles(data, rows):
-  "FastMap poles in distx: random -> farthest a -> farthest b."
-  x0 = random.choice(rows)
-  a = max(rows, key=lambda r: distx(data, r, x0))
-  b = max(rows, key=lambda r: distx(data, r, a))
-  return a, b
+# ---- FastMap acquisition (a la ezr.half, kept side only) ------
+def poles(data, lab):
+  "The two most distant labelled rows (by distx)."
+  return max(((distx(data, a, b), a, b) for a in lab for b in lab),
+             key=lambda z: z[0])[1:]
 
-def active(data):
-  "Acquire labels by FastMap descent; return the labelled rows."
-  y = memo(lambda r: disty(data, r))
-  seen = set()
-  def lab(rows):
-    for r in rows:
-      if len(seen) < the.budget and id(r) not in seen:
-        seen.add(id(r)); y(r)                  # pay the oracle
-  region = data.rows[:]; random.shuffle(region)
-  lab(region[:the.grow])                       # level-0 seed
-  while len(region) >= 2*the.leaf and len(seen) < the.budget:
-    here = [r for r in region if id(r) in seen]  # labelled here
-    if len(here) < 2: break
-    a, b = poles(data, here)                   # distx-far in here
-    if y(a) < y(b): a, b = b, a                # b = better pole
-    c = distx(data, a, b) + TINY
-    x = lambda r: (distx(data, a, r)**2 + c*c
-                   - distx(data, b, r)**2) / (2*c)
-    drop = int((1 - the.keep) * len(region))   # drop worst 1/3
-    region = sorted(region, key=x)[drop:]      # keep best 2/3
-    lab([r for r in region if id(r) not in seen][:the.grow])
-  return [r for r in data.rows if id(r) in seen]
+def label(rows, seen, y):
+  "Pay the oracle on new rows (up to budget); grow seen (ids)."
+  for r in rows:
+    if len(seen) < the.budget and id(r) not in seen:
+      seen.add(id(r)); y(r)
+  return seen
+
+def active(data, rows=None, seen=None, y=None):
+  "FastMap descent: poles from labelled, keep best 2/3, recurse."
+  y = y or memo(lambda r: disty(data, r))
+  if rows is None:
+    rows = data.rows[:]; random.shuffle(rows)
+    seen = label(rows[:the.grow], set(), y)         # level-0 seed
+  here = [r for r in rows if id(r) in seen]
+  if len(rows) < 2*the.leaf or len(here) < 2 \
+     or len(seen) >= the.budget:
+    return [r for r in data.rows if id(r) in seen]  # all labelled
+  east, west = poles(data, here)
+  if y(east) < y(west): east, west = west, east     # west = better
+  gap = distx(data, east, west) + TINY
+  proj = lambda r: (distx(data, east, r)**2 + gap*gap
+                    - distx(data, west, r)**2) / (2*gap)
+  kept = sorted(rows, key=proj)[int((1-the.keep)*len(rows)):]
+  label([r for r in kept if id(r) not in seen][:the.grow], seen, y)
+  return active(data, kept, seen, y)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
