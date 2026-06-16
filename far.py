@@ -18,7 +18,7 @@ mean over `repeats`).
 """
 import sys, random
 from nuff import (o, csv, Data, clone, disty, distx, Num, add,
-                  tree, treePredict)
+                  shuffle, tree, treePredict)
 
 the = o(seed=1234567891, grow=4, keep=0.66, budget=50,
         check=5, leaf=3, repeats=20, file="../optimiz/auto93.csv")
@@ -33,31 +33,37 @@ def memo(fn):
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
+def seen(rows, done):   return [r for r in rows if id(r) in done]
+def unseen(rows, done): return [r for r in rows if id(r) not in done]
+
 def poles(data, rows):
   "The two most distant labelled rows (by distx)."
   return max(((distx(data, a, b), a, b) for a in rows for b in rows),
              key=lambda z: z[0])[1:]
 
-def active(data, rows=None, y=None):
+def active(data):
+  "Set up y + shuffled rows, seed `grow` labels, then descend."
+  y = memo(lambda r: disty(data, r))
+  rows = shuffle(data.rows)
+  for r in rows[:the.grow]: y(r)                    # level-0 seed
+  return active1(data, rows, y)
+
+def active1(data, rows, y):
   "FastMap descent: poles from labelled, keep best 2/3, recurse."
-  if y is None:
-    y = memo(lambda r: disty(data, r))
-    rows = data.rows[:]; random.shuffle(rows)
-    for r in rows[:the.grow]: y(r)                  # level-0 seed
   done = y.cache                                    # labelled = cached
-  here = [r for r in rows if id(r) in done]
+  here = seen(rows, done)
   if len(rows) < 2*the.leaf or len(here) < 2 \
      or len(done) >= the.budget:
-    return [r for r in data.rows if id(r) in done]  # all labelled
+    return seen(data.rows, done)                    # all labelled
   east, west = poles(data, here)
   if y(east) < y(west): east, west = west, east     # west = better
   gap = distx(data, east, west) + TINY
   proj = lambda r: (distx(data, east, r)**2 + gap*gap
                     - distx(data, west, r)**2) / (2*gap)
   kept = sorted(rows, key=proj)[int((1-the.keep)*len(rows)):]
-  for r in [x for x in kept if id(x) not in done][:the.grow]:
+  for r in unseen(kept, done)[:the.grow]:
     if len(done) < the.budget: y(r)                 # label grow more
-  return active(data, kept, y)
+  return active1(data, kept, y)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
@@ -78,7 +84,7 @@ def pick(hold, score, full):
 def holdout(data):
   win, out = wins(data), Num()
   for _ in range(the.repeats):
-    rows = data.rows[:]; random.shuffle(rows)
+    rows = shuffle(data.rows)
     h = len(rows)//2
     d, hold = clone(data, rows[:h]), rows[h:]
     t = tree(d, active(d))
