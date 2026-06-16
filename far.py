@@ -33,27 +33,29 @@ def memo(fn):
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def poles(d, rows, y):
-  "FastMap poles O(2N), west=better; return east, west, gap."
+def sorter(rows, d,y):
+  "FastMap poles O(2N), west=better; return a projection key fn."
   far = lambda r: max(rows, key=lambda z: d(z, r))
   east = far(rows[0])
   west = far(east)
   if y(east) < y(west): east, west = west, east     # west = better
-  return east, west, d(east, west) + TINY
+  c = d(east,west) + 1E-32
+  return lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
 
 def landscape(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)                  # rows are hashable tuples
-  while len(y.cache) < the.budget - the.grow:
+  while True:
+    if len(y.cache) >= the.budget - the.grow: break
+    if len(rows) < 2*the.leaf: break
     unlab = [r for r in rows if r not in y.cache]
     for r in unlab[:the.grow]: y(r)                   # eval grow
     lab = [r for r in rows if r in y.cache]
-    if len(rows) < 2*the.leaf or len(lab) < 2: break  # region/poles
-    east, west, c = poles(d, lab, y)
-    x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
-    rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]  # best
+    if len(lab) < 2: break  # region/poles
+    rows = sorted(rows, key=sorter(lab,d,y))
+    rows = rows[int((1-the.keep)*len(rows)):]  # best
   return list(y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
