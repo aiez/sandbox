@@ -2,12 +2,13 @@
 """far.py: a FastMap active learner -- keep the best 66% per level.
 
 Each level: eval `grow` new rows (plus the survivors handed down
-from the parent). Of those labelled rows take the best & worst by
-disty -- the two most distant by disty -- as the ends of a line.
-Project EVERY row (labelled + unlabelled) onto it with the FastMap
-cosine law, using distx so unlabelled rows project too. Keep the
-best 66% (drop the worst third), recurse -- until the region is
-too small or the label `budget` runs out.
+from the parent). From those labelled rows take the two most
+distant (by distx) as the ends of a line; orient it by disty so
+the better pole is `west`. Project EVERY row (labelled +
+unlabelled) onto the line with the FastMap cosine law (distx, so
+unlabelled rows project too), keep the best 2/3 (drop the worst
+third), recurse -- until the region is too small or the label
+`budget` runs out. Labelled rows == the memo's cache keys.
 
 Then feed the labelled rows to nuff.tree, sort a held-out half by
 the tree, check the top `check`, score the best (ezr hold-out win,
@@ -24,43 +25,39 @@ the = o(seed=1234567891, grow=4, keep=0.66, budget=50,
 TINY = 1e-32
 
 def memo(fn):
-  c = {}
+  "Cache fn(row) by row id; labelled rows == fn.cache keys."
   def f(r):
-    if (k := id(r)) not in c: c[k] = fn(r)
-    return c[k]
+    if (k := id(r)) not in f.cache: f.cache[k] = fn(r)
+    return f.cache[k]
+  f.cache = {}
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def poles(data, lab):
+def poles(data, rows):
   "The two most distant labelled rows (by distx)."
-  return max(((distx(data, a, b), a, b) for a in lab for b in lab),
+  return max(((distx(data, a, b), a, b) for a in rows for b in rows),
              key=lambda z: z[0])[1:]
 
-def label(rows, seen, y):
-  "Pay the oracle on new rows (up to budget); grow seen (ids)."
-  for r in rows:
-    if len(seen) < the.budget and id(r) not in seen:
-      seen.add(id(r)); y(r)
-  return seen
-
-def active(data, rows=None, seen=None, y=None):
+def active(data, rows=None, y=None):
   "FastMap descent: poles from labelled, keep best 2/3, recurse."
-  y = y or memo(lambda r: disty(data, r))
-  if rows is None:
+  if y is None:
+    y = memo(lambda r: disty(data, r))
     rows = data.rows[:]; random.shuffle(rows)
-    seen = label(rows[:the.grow], set(), y)         # level-0 seed
-  here = [r for r in rows if id(r) in seen]
+    for r in rows[:the.grow]: y(r)                  # level-0 seed
+  done = y.cache                                    # labelled = cached
+  here = [r for r in rows if id(r) in done]
   if len(rows) < 2*the.leaf or len(here) < 2 \
-     or len(seen) >= the.budget:
-    return [r for r in data.rows if id(r) in seen]  # all labelled
+     or len(done) >= the.budget:
+    return [r for r in data.rows if id(r) in done]  # all labelled
   east, west = poles(data, here)
   if y(east) < y(west): east, west = west, east     # west = better
   gap = distx(data, east, west) + TINY
   proj = lambda r: (distx(data, east, r)**2 + gap*gap
                     - distx(data, west, r)**2) / (2*gap)
   kept = sorted(rows, key=proj)[int((1-the.keep)*len(rows)):]
-  label([r for r in kept if id(r) not in seen][:the.grow], seen, y)
-  return active(data, kept, seen, y)
+  for r in [x for x in kept if id(x) not in done][:the.grow]:
+    if len(done) < the.budget: y(r)                 # label grow more
+  return active(data, kept, y)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
