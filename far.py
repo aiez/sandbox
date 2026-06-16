@@ -25,25 +25,14 @@ the = o(seed=1234567891, grow=4, keep=0.66, budget=50, cap=1024,
 TINY = 1e-32
 
 def memo(fn):
-  "Cache fn(row) by row id; labelled rows == fn.cache keys."
+  "Cache fn(row) by row value; labelled rows == fn.cache keys."
   def f(r):
-    if (k := id(r)) not in f.cache: f.cache[k] = fn(r)
-    return f.cache[k]
+    if r not in f.cache: f.cache[r] = fn(r)
+    return f.cache[r]
   f.cache = {}
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def seen(rows, done): return [r for r in rows if id(r) in done]
-
-def unseen(rows, done, k):
-  "Up to k rows not yet in done (stops early once k are found)."
-  out = []
-  for r in rows:
-    if id(r) not in done:
-      out.append(r)
-      if len(out) >= k: break
-  return out
-
 def poles(data, rows):
   "FastMap ~farthest pair in O(2N): far from any, then far from a."
   far = lambda r: max(rows, key=lambda z: distx(data, z, r))
@@ -54,17 +43,17 @@ def active(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
-  rows = shuffle(data.rows)
+  rows = shuffle(data.rows)                  # rows are hashable tuples
   while len(y.cache) < the.budget - the.grow:
-    for r in unseen(rows, y.cache, the.grow): y(r)    # eval grow
-    here = seen(rows, y.cache)
+    for r in [r for r in rows if r not in y.cache][:the.grow]: y(r)
+    here = [r for r in rows if r in y.cache]
     if len(rows) < 2*the.leaf or len(here) < 2: break  # region/poles
     east, west = poles(data, here)
     if y(east) < y(west): east, west = west, east     # west = better
     c = d(east, west) + TINY
     x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
     rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
-  return seen(data.rows, y.cache)
+  return [r for r in data.rows if r in y.cache]
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
@@ -85,7 +74,7 @@ def pick(hold, score, full):
 def holdout(data):
   win, out = wins(data), Num()
   for _ in range(the.repeats):
-    rows = some(data.rows, the.cap)            # cap working set
+    rows = [tuple(r) for r in some(data.rows, the.cap)]  # cap+hash
     h = len(rows)//2
     d, hold = clone(data, rows[:h]), rows[h:]
     t = tree(d, active(d))
