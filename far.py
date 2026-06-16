@@ -41,7 +41,7 @@ def poles(data, rows, y):
   if y(east) < y(west): east, west = west, east     # west = better
   return east, west, distx(data, east, west) + TINY
 
-def active(data):
+def landscape(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
@@ -78,7 +78,7 @@ def holdout(data):
     rows = [tuple(r) for r in some(data.rows, the.cap)]  # cap+hash
     h = len(rows)//2
     d, hold = clone(data, rows[:h]), rows[h:]
-    t = tree(d, active(d))
+    t = tree(d, landscape(d))
     best = pick(hold, lambda r: treePredict(t, r), data)
     out = add(out, win(best))
   return out[1]
