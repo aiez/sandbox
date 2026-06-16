@@ -41,23 +41,17 @@ def poles(data, rows):
   return max(((distx(data, a, b), a, b) for a in rows for b in rows),
              key=lambda z: z[0])[1:]
 
-def stop(rows, here, done):
-  "Stop: out of budget, region too small, or <2 poles."
-  return (len(done) >= the.budget or len(rows) < 2*the.leaf
-          or len(here) < 2)
-
 def active(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)
-  while True:
-    for r in unseen(rows, y.cache)[:the.grow]:
-      if len(y.cache) < the.budget: y(r)       # eval grow more
+  while len(y.cache) < the.budget - the.grow:
+    for r in unseen(rows, y.cache)[:the.grow]: y(r)   # eval grow
     here = seen(rows, y.cache)
-    if stop(rows, here, y.cache): break
+    if len(rows) < 2*the.leaf or len(here) < 2: break  # region/poles
     east, west = poles(data, here)
-    if y(east) < y(west): east, west = west, east   # west = better
+    if y(east) < y(west): east, west = west, east     # west = better
     c = d(east, west) + TINY
     x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
     rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
