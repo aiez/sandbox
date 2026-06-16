@@ -41,31 +41,26 @@ def poles(data, rows):
   return max(((distx(data, a, b), a, b) for a in rows for b in rows),
              key=lambda z: z[0])[1:]
 
-def active(data):
-  "Set up y + shuffled rows, seed `grow` labels, then descend."
-  y = memo(lambda r: disty(data, r))
-  rows = shuffle(data.rows)
-  for r in rows[:the.grow]: y(r)                    # level-0 seed
-  return active1(data, rows, y)
-
 def stop(rows, here, done):
   "Stop: out of budget, region too small, or <2 poles."
   return (len(done) >= the.budget or len(rows) < 2*the.leaf
           or len(here) < 2)
 
-def active1(data, rows, y):
-  "FastMap descent: poles from labelled, keep best 2/3, recurse."
-  here = seen(rows, y.cache)                    # labelled = cached
-  if stop(rows, here, y.cache): return seen(data.rows, y.cache)
+def active(data):
+  "FastMap descent: seed, then keep best 2/3 + label grow, repeat."
   d = lambda r1, r2: distx(data, r1, r2)
-  east, west = poles(data, here)
-  if y(east) < y(west): east, west = west, east  # west = better
-  c = distx(data, east, west) + TINY
-  x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
-  kept = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
-  for r in unseen(kept, y.cache)[:the.grow]:
-    if len(y.cache) < the.budget: y(r)              # label grow more
-  return active1(data, kept, y)
+  y = memo(lambda r: disty(data, r))
+  rows = shuffle(data.rows)
+  for r in rows[:the.grow]: y(r)               # level-0 seed
+  while not stop(rows, here := seen(rows, y.cache), y.cache):
+    east, west = poles(data, here)
+    if y(east) < y(west): east, west = west, east   # west = better
+    c = d(east, west) + TINY
+    x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
+    rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
+    for r in unseen(rows, y.cache)[:the.grow]:
+      if len(y.cache) < the.budget: y(r)       # label grow more
+  return seen(data.rows, y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
