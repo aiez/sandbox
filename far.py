@@ -48,19 +48,22 @@ def active(data):
   for r in rows[:the.grow]: y(r)                    # level-0 seed
   return active1(data, rows, y)
 
+def stop(rows, here, done):
+  "Stop: out of budget, region too small, or <2 poles."
+  return (len(done) >= the.budget or len(rows) < 2*the.leaf
+          or len(here) < 2)
+
 def active1(data, rows, y):
   "FastMap descent: poles from labelled, keep best 2/3, recurse."
-  done = y.cache                                    # labelled = cached
+  done = y.cache                               # labelled = cached
   here = seen(rows, done)
-  if len(rows) < 2*the.leaf or len(here) < 2 \
-     or len(done) >= the.budget:
-    return seen(data.rows, done)                    # all labelled
+  if stop(rows, here, done): return seen(data.rows, done)
+  d = lambda r1, r2: distx(data, r1, r2)
   east, west = poles(data, here)
-  if y(east) < y(west): east, west = west, east     # west = better
-  gap = distx(data, east, west) + TINY
-  proj = lambda r: (distx(data, east, r)**2 + gap*gap
-                    - distx(data, west, r)**2) / (2*gap)
-  kept = sorted(rows, key=proj)[int((1-the.keep)*len(rows)):]
+  if y(east) < y(west): east, west = west, east  # west = better
+  c = distx(data, east, west) + TINY
+  x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
+  kept = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
   for r in unseen(kept, done)[:the.grow]:
     if len(done) < the.budget: y(r)                 # label grow more
   return active1(data, kept, y)
