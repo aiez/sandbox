@@ -45,15 +45,16 @@ def active(data):
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)                  # rows are hashable tuples
   while len(y.cache) < the.budget - the.grow:
-    for r in [r for r in rows if r not in y.cache][:the.grow]: y(r)
+    unlab = [r for r in rows if r not in y.cache]
+    for r in unlab[:the.grow]: y(r)                   # eval grow
     here = [r for r in rows if r in y.cache]
     if len(rows) < 2*the.leaf or len(here) < 2: break  # region/poles
     east, west = poles(data, here)
     if y(east) < y(west): east, west = west, east     # west = better
     c = d(east, west) + TINY
     x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
-    rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
-  return [r for r in data.rows if r in y.cache]
+    rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]  # best 2/3
+  return list(y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
