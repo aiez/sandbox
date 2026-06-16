@@ -33,13 +33,22 @@ def memo(fn):
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def seen(rows, done):   return [r for r in rows if id(r) in done]
-def unseen(rows, done): return [r for r in rows if id(r) not in done]
+def seen(rows, done): return [r for r in rows if id(r) in done]
+
+def unseen(rows, done, k):
+  "Up to k rows not yet in done (stops early once k are found)."
+  out = []
+  for r in rows:
+    if id(r) not in done:
+      out.append(r)
+      if len(out) >= k: break
+  return out
 
 def poles(data, rows):
-  "The two most distant labelled rows (by distx)."
-  return max(((distx(data, a, b), a, b) for a in rows for b in rows),
-             key=lambda z: z[0])[1:]
+  "FastMap ~farthest pair in O(2N): far from any, then far from a."
+  far = lambda r: max(rows, key=lambda z: distx(data, z, r))
+  a = far(rows[0])
+  return a, far(a)
 
 def active(data):
   "Each level: eval grow, then poles -> project -> keep best 2/3."
@@ -47,7 +56,7 @@ def active(data):
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)
   while len(y.cache) < the.budget - the.grow:
-    for r in unseen(rows, y.cache)[:the.grow]: y(r)   # eval grow
+    for r in unseen(rows, y.cache, the.grow): y(r)    # eval grow
     here = seen(rows, y.cache)
     if len(rows) < 2*the.leaf or len(here) < 2: break  # region/poles
     east, west = poles(data, here)
