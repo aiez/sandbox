@@ -47,19 +47,20 @@ def stop(rows, here, done):
           or len(here) < 2)
 
 def active(data):
-  "FastMap descent: seed, then keep best 2/3 + label grow, repeat."
+  "Each level: eval grow, then poles -> project -> keep best 2/3."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)
-  for r in rows[:the.grow]: y(r)               # level-0 seed
-  while not stop(rows, here := seen(rows, y.cache), y.cache):
+  while True:
+    for r in unseen(rows, y.cache)[:the.grow]:
+      if len(y.cache) < the.budget: y(r)       # eval grow more
+    here = seen(rows, y.cache)
+    if stop(rows, here, y.cache): break
     east, west = poles(data, here)
     if y(east) < y(west): east, west = west, east   # west = better
     c = d(east, west) + TINY
     x = lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
     rows = sorted(rows, key=x)[int((1-the.keep)*len(rows)):]
-    for r in unseen(rows, y.cache)[:the.grow]:
-      if len(y.cache) < the.budget: y(r)       # label grow more
   return seen(data.rows, y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
