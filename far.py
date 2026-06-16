@@ -18,9 +18,9 @@ mean over `repeats`).
 """
 import sys, random
 from nuff import (o, csv, Data, clone, disty, distx, Num, add,
-                  shuffle, tree, treePredict)
+                  shuffle, some, tree, treePredict)
 
-the = o(seed=1234567891, grow=4, keep=0.66, budget=50,
+the = o(seed=1234567891, grow=4, keep=0.66, budget=50, cap=1024,
         check=5, leaf=3, repeats=20, file="../optimiz/auto93.csv")
 TINY = 1e-32
 
@@ -76,7 +76,7 @@ def pick(hold, score, full):
 def holdout(data):
   win, out = wins(data), Num()
   for _ in range(the.repeats):
-    rows = shuffle(data.rows)
+    rows = some(data.rows, the.cap)            # cap working set
     h = len(rows)//2
     d, hold = clone(data, rows[:h]), rows[h:]
     t = tree(d, active(d))
