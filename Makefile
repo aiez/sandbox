@@ -61,3 +61,13 @@ cmp: $(FAR) $(ACQ) ## compare far vs ezr acquire20, per-dataset + mean
 	@join -1 2 -2 2 $(FAR) $(ACQ) | \
 	  gawk '{printf "%-42s far=%3s ezr=%3s\n",$$1,$$2,$$3; f+=$$2; e+=$$3; n++} \
 	        END{printf "\nMEAN  far=%.1f  ezr=%.1f  (n=%d)\n",f/n,e/n,n}'
+
+N    ?= 40000
+bc-%: gen.py far.py ## heatmap (KIND=far|ezr|ifan|dfan|growkeep), xargs -P
+	@seq 0 7 | PYTHONPATH=../nuff xargs -P$(JOBS) -I% \
+	  python3 -B gen.py trials $* $$(( $(N) / 8 )) % > /tmp/gen_$*.txt
+	@PYTHONPATH=../nuff python3 -B gen.py plot $* < /tmp/gen_$*.txt
+
+far_ezr.csv: gen.py far.py ## far vs ezr per-dataset (xargs -P)
+	@ls ../optimiz/*.csv | PYTHONPATH=../nuff xargs -P$(JOBS) -n1 -I{} \
+	  python3 -B gen.py csv1 {} | PYTHONPATH=../nuff python3 -B gen.py csvjoin
