@@ -1,47 +1,31 @@
 #!/usr/bin/env python3 -B
-"""far_trees.py: 3 sorters on the SAME acquired labels.
+"""far_trees.py: 2 sorters on the SAME acquired labels.
 
-Each rep: `landscape` (far) acquires labels; then sort the held-out
-half three ways -- a plain binary tree (natural depth), a dfan FFT
-(per-node cuts, depth 4), an ifan FFT (oblivious cuts) -- top-check,
-best, win. `top_tier` marks which sorters tie for best ("!", else
-"_"). One CSV line: num,!|_ per sorter (nuff,dfan,ifan), then name.
+Each rep: `landscape` (far) acquires labels; sort the held-out half
+two ways -- a full binary tree (natural depth), and the best dfan FFT
+(depth-D fan, via nuff.dfan) -- top-check, best, win. `top_tier` marks
+the tie ("!" else "_"). CSV line: num,!|_ per sorter (nuff, dfan), name.
 
- eg: python3 -B far_trees.py -file ../optimiz/auto93.csv  (needs ../nuff)
+ eg: python3 -B far_trees.py -file ../optimiz/auto93.csv   (needs ../nuff)
+     python3 -B far_trees.py --dfan -file ...   (show the dfan FFT)
 """
 import sys, random
 import far as F
-from nuff import (Data, csv, disty, tree, treeOnce, walk,
-                  treePredict, fftPredict, top_tier, say, BIG)
+from nuff import (Data, csv, disty, tree, dfan, treePredict,
+                  top_tier, say, BIG)
 
 the = F.the
-D, LFFT, LPLAIN, GUARD = 4, 1, 3, 3      # fft depth, fft/plain leaf, support
-
-def fftLeaves(t):
-  "The exit leaves (one per level) + the final leaf of an FFT."
-  while t.at is not None:
-    yield t.left; t = t.right
-  yield t
-
-def bestFFT(fan):
-  "Pick the FFT with the lowest leaf-mu (over leaves with n>=GUARD)."
-  def lo(f):
-    ms = [lf.mu for lf in fftLeaves(f) if lf.n >= GUARD]
-    return min(ms) if ms else 1e32
-  return min((f for _, f in fan), key=lo)
+D, LFFT, LPLAIN = 4, 1, 3       # fft depth, fft leaf, plain-tree leaf
 
 def sorters(d, lab, y):
-  "3 predict fns over the same labels: plain, dfan FFT, ifan FFT."
-  t1 = tree(d, lab, y, leaf=LPLAIN)
-  fd = bestFFT(list(walk(tree(d, lab, y, leaf=LFFT, maxDepth=D))))
-  fi = bestFFT(list(walk(tree(d, lab, y, leaf=LFFT, maxDepth=D,
-                              pick=treeOnce(d, lab, y, LFFT, D)))))
-  return [lambda r: treePredict(t1, r),
-          lambda r: fftPredict(fd, r),
-          lambda r: fftPredict(fi, r)]
+  "2 predict fns over the same labels: full tree, dfan FFT."
+  full = tree(d, lab, y, leaf=LPLAIN)
+  fft  = dfan(tree(d, lab, y, leaf=LFFT, maxDepth=D))
+  return [lambda r: treePredict(full, r),
+          lambda r: treePredict(fft, r)]
 
-def holdout3(data):
-  win, W = F.wins(data), [[], [], []]
+def holdoutN(data, n=2):
+  win, W = F.wins(data), [[] for _ in range(n)]
   for _ in range(the.repeats):
     rows = [tuple(r) for r in F.some(data.rows, the.cap)]
     h = len(rows)//2
@@ -51,8 +35,8 @@ def holdout3(data):
     for i, s in enumerate(sorters(d, lab, y)):
       W[i].append(win(F.pick(hold, s, data)))
   mu = [round(sum(w)/len(w)) for w in W]
-  tier = top_tier({i: [-x for x in W[i]] for i in range(3)})  # hi win=best
-  return mu, ["!" if i in tier else "_" for i in range(3)]
+  tier = top_tier({i: [-x for x in W[i]] for i in range(n)})  # hi=best
+  return mu, ["!" if i in tier else "_" for i in range(n)]
 
 def fftShow(data, t):
   "Print an FFT as a decision-list; return its depth (cue count)."
@@ -67,23 +51,19 @@ def fftShow(data, t):
   print(f"  {'(else)':27}  d2h {t.mu:.2f} n={t.n}")
   return d
 
-def ifanShow():
-  "Acquire once, build the ifan fan, show the selected FFT + depth."
+def dfanShow():
+  "Acquire once; show the selected dfan FFT + depth."
   data = Data(csv(the.file))
   rows = [tuple(r) for r in F.some(data.rows, the.cap)]
   d = F.clone(data, rows[:len(rows)//2])
   y = F.memo(lambda r: disty(d, r))
-  lab = F.landscape(d)
-  fan = walk(tree(d, lab, y, leaf=LFFT, maxDepth=D,
-                  pick=treeOnce(d, lab, y, LFFT, D)))
-  fi = bestFFT(list(fan))
-  nm = the.file.split("/")[-1][:-4]
-  print(f"# {nm}")
-  print(f"# depth {fftShow(d, fi)}")
+  fft = dfan(tree(d, F.landscape(d), y, leaf=LFFT, maxDepth=D))
+  print(f"# {the.file.split('/')[-1][:-4]}")
+  print(f"# depth {fftShow(d, fft)}")
 
 def main():
-  if "--ifan" in sys.argv: return ifanShow()
-  mu, mark = holdout3(Data(csv(the.file)))
+  if "--dfan" in sys.argv: return dfanShow()
+  mu, mark = holdoutN(Data(csv(the.file)))
   cells = [str(v) for pair in zip(mu, mark) for v in pair]
   print(",".join(cells) + "," + the.file.split("/")[-1][:-4])
 

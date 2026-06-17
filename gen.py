@@ -6,15 +6,14 @@ No multiprocessing -- parallelize with xargs (see Makefile `bc-*`).
   assemble    : python3 -B gen.py csvjoin < rows   -> far_ezr.csv
   trial batch : python3 -B gen.py trials KIND N S  -> "xi yi win" lines
   plot        : python3 -B gen.py plot KIND < lines-> KIND's png
-KIND in far|ezr|ifan|dfan (check x budget) | growkeep (grow x keep).
+KIND in far|ezr|dfan (check x budget) | growkeep (grow x keep).
 """
 import sys, os, glob, random
 sys.path[:0] = [os.path.expanduser("~/gists/nuff"),
                 os.path.expanduser("~/gists/ezr")]
 import far as F                                   # noqa: E402
 import ezr as E                                   # noqa: E402
-from nuff import (same, disty, tree, treeOnce,     # noqa: E402
-                  walk, fftPredict)
+from nuff import same, disty, tree, dfan, treePredict   # noqa: E402
 
 FILES = sorted(glob.glob(os.path.expanduser("~/gists/optimiz/*.csv")))
 F.the.leaf = 3
@@ -24,8 +23,6 @@ HEAT = {  # out, title, xlab, ylab, extent, nx, ny, star
  "far":  ("far_bc.png", "far: mean best-win, grow=4 keep=.66 leaf=3",
           "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
  "ezr":  ("ezr_bc.png", "ezr: mean best-win, start=8 leaf=3",
-          "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
- "ifan": ("far_bc_ifan.png", "far+ifan FFT: mean best-win, grow=4 keep=.66",
           "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
  "dfan": ("far_bc_dfan.png", "far+dfan FFT: mean best-win, grow=4 keep=.66",
           "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
@@ -41,28 +38,15 @@ def far_rep(data, win, check, budget, grow=4, keep=.66):
   t = F.tree(d, F.landscape(d))
   return win(F.pick(hold, lambda r: F.treePredict(t, r), data))
 
-def _leaves(t):
-  while t.at is not None:
-    yield t.left; t = t.right
-  yield t
-
-def _best(fan, guard=3):
-  def lo(f):
-    ms = [lf.mu for lf in _leaves(f) if lf.n >= guard]
-    return min(ms) if ms else 1e32
-  return min((f for _, f in fan), key=lo)
-
-def fft_rep(data, win, check, budget, ifan):
-  "Sort the holdout with the selected FFT (ifan or dfan)."
+def fft_rep(data, win, check, budget):
+  "Sort the holdout with the best dfan FFT (per-node cuts, depth 4)."
   F.the.check, F.the.budget = check, budget
   rows = [tuple(r) for r in F.some(data.rows, F.the.cap)]
   h = len(rows)//2
   d, hold = F.clone(data, rows[:h]), rows[h:]
   y = F.memo(lambda r: disty(d, r))
-  lab = F.landscape(d)
-  pick = treeOnce(d, lab, y, 1, 4) if ifan else None
-  fi = _best(list(walk(tree(d, lab, y, leaf=1, maxDepth=4, pick=pick))))
-  return win(F.pick(hold, lambda r: fftPredict(fi, r), data))
+  fft = dfan(tree(d, F.landscape(d), y, leaf=1, maxDepth=4))
+  return win(F.pick(hold, lambda r: treePredict(fft, r), data))
 
 def ezr_rep(data, win, check, budget):
   E.the.learn.check, E.the.learn.budget = check, budget
@@ -111,8 +95,8 @@ def trials(kind, n, seed):
       else:
         ch = rng.randint(1, 10); bu = rng.randint(10, 200)
         w = (ezr_rep(data, win, ch, bu) if kind == "ezr"
-             else fft_rep(data, win, ch, bu, kind == "ifan")
-             if kind in ("ifan", "dfan") else far_rep(data, win, ch, bu))
+             else fft_rep(data, win, ch, bu) if kind == "dfan"
+             else far_rep(data, win, ch, bu))
         xi, yi = ch-1, min(18, (bu-10)//10)
     except Exception: continue
     print(xi, yi, round(w, 3))
