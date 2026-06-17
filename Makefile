@@ -63,7 +63,7 @@ cmp: $(FAR) $(ACQ) ## compare far vs ezr acquire20, per-dataset + mean
 	        END{printf "\nMEAN  far=%.1f  ezr=%.1f  (n=%d)\n",f/n,e/n,n}'
 
 N    ?= 40000
-bc-%: gen.py far.py ## heatmap (KIND=far|ezr|ifan|dfan|growkeep), xargs -P
+bc-%: gen.py far.py ## heatmap (KIND=far|ezr|dfan|full|d4|deep|growkeep)
 	@seq 0 7 | PYTHONPATH=../nuff xargs -P$(JOBS) -I% \
 	  python3 -B gen.py trials $* $$(( $(N) / 8 )) % > /tmp/gen_$*.txt
 	@PYTHONPATH=../nuff python3 -B gen.py plot $* < /tmp/gen_$*.txt

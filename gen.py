@@ -26,8 +26,22 @@ HEAT = {  # out, title, xlab, ylab, extent, nx, ny, star
           "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
  "dfan": ("far_bc_dfan.png", "far+dfan FFT: mean best-win, grow=4 keep=.66",
           "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
+ "full": ("far_tree_full.png", "full tree: mean best-win, cap=1028 leaf=3",
+          "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
+ "d4":   ("far_tree_d4.png", "fft depth=4: mean best-win, cap=128",
+          "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
+ "deep": ("far_tree_deep.png", "fft deep: mean best-win, cap=1028 leaf=3",
+          "check", "budget", (.5,10.5,10,200), 10, 19, (5,50)),
  "growkeep": ("far_growkeep.png", "far: mean best-win, check=5 budget=50",
           "grow", "keep", (.5,10.5,.50,.95), 10, 9, (4,.66))}
+
+# 3 tree policies: (cap pool, build(d,lab,y) -> tree or dfan FFT).
+# full & deep share a cap=1028 leaf=3 tree -- they differ only in how
+# they PREDICT (walk the whole tree, vs dfan the best FFT from it).
+POLICY = {
+ "full": (1028, lambda d, lab, y: tree(d, lab, y, leaf=3)),
+ "d4":   (128,  lambda d, lab, y: dfan(tree(d, lab, y, leaf=1, maxDepth=4))),
+ "deep": (1028, lambda d, lab, y: dfan(tree(d, lab, y, leaf=3)))}
 
 # ---- one holdout rep per learner ------------------------------
 def far_rep(data, win, check, budget, grow=4, keep=.66):
@@ -47,6 +61,17 @@ def fft_rep(data, win, check, budget):
   y = F.memo(lambda r: disty(d, r))
   fft = dfan(tree(d, F.landscape(d), y, leaf=1, maxDepth=4))
   return win(F.pick(hold, lambda r: treePredict(fft, r), data))
+
+def policy_rep(data, win, check, budget, pol):
+  "far-acquire on a cap-sized pool, build per POLICY[pol], holdoutWin."
+  cap, build = POLICY[pol]
+  F.the.check, F.the.budget = check, budget
+  rows = [tuple(r) for r in F.some(data.rows, cap)]
+  h = len(rows)//2
+  d, hold = F.clone(data, rows[:h]), rows[h:]
+  y = F.memo(lambda r: disty(d, r))
+  t = build(d, F.landscape(d), y)
+  return win(F.pick(hold, lambda r: treePredict(t, r), data))
 
 def ezr_rep(data, win, check, budget):
   E.the.learn.check, E.the.learn.budget = check, budget
@@ -96,6 +121,7 @@ def trials(kind, n, seed):
         ch = rng.randint(1, 10); bu = rng.randint(10, 200)
         w = (ezr_rep(data, win, ch, bu) if kind == "ezr"
              else fft_rep(data, win, ch, bu) if kind == "dfan"
+             else policy_rep(data, win, ch, bu, kind) if kind in POLICY
              else far_rep(data, win, ch, bu))
         xi, yi = ch-1, min(18, (bu-10)//10)
     except Exception: continue
