@@ -11,7 +11,7 @@ the tie ("!" else "_"). CSV line: num,!|_ per sorter (nuff, dfan), name.
 """
 import sys, random
 import far as F
-from nuff import (Data, csv, disty, tree, dfan, treePredict,
+from nuff import (Data, csv, disty, tree, fft, treePredict,
                   top_tier, say, BIG)
 
 the = F.the
@@ -20,9 +20,9 @@ D, LFFT, LPLAIN = 4, 1, 3       # fft depth, fft leaf, plain-tree leaf
 def sorters(d, lab, y):
   "2 predict fns over the same labels: full tree, dfan FFT."
   full = tree(d, lab, y, leaf=LPLAIN)
-  fft  = dfan(tree(d, lab, y, leaf=LFFT, maxDepth=D))
+  f    = fft(tree(d, lab, y, leaf=LFFT, maxDepth=D))
   return [lambda r: treePredict(full, r),
-          lambda r: treePredict(fft, r)]
+          lambda r: treePredict(f, r)]
 
 def holdoutN(data, n=2):
   win, W = F.wins(data), [[] for _ in range(n)]
@@ -57,9 +57,9 @@ def dfanShow():
   rows = [tuple(r) for r in F.some(data.rows, the.cap)]
   d = F.clone(data, rows[:len(rows)//2])
   y = F.memo(lambda r: disty(d, r))
-  fft = dfan(tree(d, F.landscape(d), y, leaf=LFFT, maxDepth=D))
+  f = fft(tree(d, F.landscape(d), y, leaf=LFFT, maxDepth=D))
   print(f"# {the.file.split('/')[-1][:-4]}")
-  print(f"# depth {fftShow(d, fft)}")
+  print(f"# depth {fftShow(d, f)}")
 
 def main():
   if "--dfan" in sys.argv: return dfanShow()

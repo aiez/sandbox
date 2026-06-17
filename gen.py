@@ -13,7 +13,7 @@ sys.path[:0] = [os.path.expanduser("~/gists/nuff"),
                 os.path.expanduser("~/gists/ezr")]
 import far as F                                   # noqa: E402
 import ezr as E                                   # noqa: E402
-from nuff import same, disty, tree, dfan, treePredict   # noqa: E402
+from nuff import same, disty, tree, fft, treePredict   # noqa: E402
 
 FILES = sorted(glob.glob(os.path.expanduser("~/gists/optimiz/*.csv")))
 F.the.leaf = 3
@@ -40,8 +40,8 @@ HEAT = {  # out, title, xlab, ylab, extent, nx, ny, star
 # they PREDICT (walk the whole tree, vs dfan the best FFT from it).
 POLICY = {
  "full": (1028, lambda d, lab, y: tree(d, lab, y, leaf=3)),
- "d4":   (128,  lambda d, lab, y: dfan(tree(d, lab, y, leaf=1, maxDepth=4))),
- "deep": (1028, lambda d, lab, y: dfan(tree(d, lab, y, leaf=3)))}
+ "d4":   (128,  lambda d, lab, y: fft(tree(d, lab, y, leaf=1, maxDepth=4))),
+ "deep": (1028, lambda d, lab, y: fft(tree(d, lab, y, leaf=3)))}
 
 # ---- one holdout rep per learner ------------------------------
 def far_rep(data, win, check, budget, grow=4, keep=.66):
@@ -59,8 +59,8 @@ def fft_rep(data, win, check, budget):
   h = len(rows)//2
   d, hold = F.clone(data, rows[:h]), rows[h:]
   y = F.memo(lambda r: disty(d, r))
-  fft = dfan(tree(d, F.landscape(d), y, leaf=1, maxDepth=4))
-  return win(F.pick(hold, lambda r: treePredict(fft, r), data))
+  f = fft(tree(d, F.landscape(d), y, leaf=1, maxDepth=4))
+  return win(F.pick(hold, lambda r: treePredict(f, r), data))
 
 def policy_rep(data, win, check, budget, pol):
   "far-acquire on a cap-sized pool, build per POLICY[pol], holdoutWin."
