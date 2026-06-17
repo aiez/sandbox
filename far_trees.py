@@ -12,7 +12,7 @@ best, win. `top_tier` marks which sorters tie for best ("!", else
 import sys, random
 import far as F
 from nuff import (Data, csv, disty, tree, treeOnce, walk,
-                  treePredict, fftPredict, top_tier)
+                  treePredict, fftPredict, top_tier, say, BIG)
 
 the = F.the
 D, LFFT, LPLAIN, GUARD = 4, 1, 3, 3      # fft depth, fft/plain leaf, support
@@ -54,7 +54,35 @@ def holdout3(data):
   tier = top_tier({i: [-x for x in W[i]] for i in range(3)})  # hi win=best
   return mu, ["!" if i in tier else "_" for i in range(3)]
 
+def fftShow(data, t):
+  "Print an FFT as a decision-list; return its depth (cue count)."
+  d = 0
+  while t.at is not None:
+    nm = data.names[t.at]
+    if   t.lo == t.hi: c = f"{nm} {'==' if t.yes else '!='} {say(t.lo)}"
+    elif t.lo == -BIG: c = f"{nm} {'<=' if t.yes else '>'} {say(t.hi)}"
+    else:              c = f"{nm} {'>=' if t.yes else '<'} {say(t.lo)}"
+    print(f"  if {c:24} then d2h {t.left.mu:.2f} n={t.left.n}")
+    t = t.right; d += 1
+  print(f"  {'(else)':27}  d2h {t.mu:.2f} n={t.n}")
+  return d
+
+def ifanShow():
+  "Acquire once, build the ifan fan, show the selected FFT + depth."
+  data = Data(csv(the.file))
+  rows = [tuple(r) for r in F.some(data.rows, the.cap)]
+  d = F.clone(data, rows[:len(rows)//2])
+  y = F.memo(lambda r: disty(d, r))
+  lab = F.landscape(d)
+  fan = walk(tree(d, lab, y, leaf=LFFT, maxDepth=D,
+                  pick=treeOnce(d, y, LFFT, D)))
+  fi = bestFFT(list(fan))
+  nm = the.file.split("/")[-1][:-4]
+  print(f"# {nm}")
+  print(f"# depth {fftShow(d, fi)}")
+
 def main():
+  if "--ifan" in sys.argv: return ifanShow()
   mu, mark = holdout3(Data(csv(the.file)))
   cells = [str(v) for pair in zip(mu, mark) for v in pair]
   print(",".join(cells) + "," + the.file.split("/")[-1][:-4])
