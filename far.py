@@ -33,7 +33,7 @@ def memo(fn):
   return f
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
-def sorter(rows, d,y):
+def project(rows, d,y):
   "FastMap poles O(2N), west=better; return a projection key fn."
   far = lambda r: max(rows, key=lambda z: d(z, r))
   east = far(rows[0])
@@ -47,15 +47,13 @@ def landscape(data):
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
   rows = shuffle(data.rows)                  # rows are hashable tuples
-  while True:
-    if len(y.cache) >= the.budget - the.grow: break
+  while len(y.cache) < the.budget - the.grow:
     if len(rows) < 2*the.leaf: break
     unlab = [r for r in rows if r not in y.cache]
     for r in unlab[:the.grow]: y(r)                   # eval grow
-    lab = [r for r in rows if r in y.cache]
-    if len(lab) < 2: break  # region/poles
-    rows = sorted(rows, key=sorter(lab,d,y))
-    rows = rows[int((1-the.keep)*len(rows)):]  # best
+    lab  = [r for r in rows if r in y.cache]
+    n    = max(1, int((1-the.keep)*len(rows)))  # drop >=1 so we always progress
+    rows = sorted(rows, key=project(lab,d,y))[n:]
   return list(y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
