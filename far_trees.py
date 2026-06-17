@@ -35,7 +35,7 @@ def sorters(d, lab, y):
   t1 = tree(d, lab, y, leaf=LPLAIN)
   fd = bestFFT(list(walk(tree(d, lab, y, leaf=LFFT, maxDepth=D))))
   fi = bestFFT(list(walk(tree(d, lab, y, leaf=LFFT, maxDepth=D,
-                              pick=treeOnce(d, y, LFFT, D)))))
+                              pick=treeOnce(d, lab, y, LFFT, D)))))
   return [lambda r: treePredict(t1, r),
           lambda r: fftPredict(fd, r),
           lambda r: fftPredict(fi, r)]
@@ -75,7 +75,7 @@ def ifanShow():
   y = F.memo(lambda r: disty(d, r))
   lab = F.landscape(d)
   fan = walk(tree(d, lab, y, leaf=LFFT, maxDepth=D,
-                  pick=treeOnce(d, y, LFFT, D)))
+                  pick=treeOnce(d, lab, y, LFFT, D)))
   fi = bestFFT(list(fan))
   nm = the.file.split("/")[-1][:-4]
   print(f"# {nm}")

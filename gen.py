@@ -12,7 +12,8 @@ sys.path[:0] = [os.path.expanduser("~/gists/nuff"),
                 os.path.expanduser("~/gists/ezr")]
 import far as F                                   # noqa: E402
 import ezr as E                                   # noqa: E402
-from nuff import same                             # noqa: E402
+from nuff import (same, disty, tree, treeOnce,     # noqa: E402
+                  walk, fftPredict)
 
 FILES = sorted(glob.glob(os.path.expanduser("~/gists/optimiz/*.csv")))
 NTRIAL = 100_000
@@ -29,6 +30,30 @@ def far_rep(data, win, check, budget, grow=4, keep=.66):
   t = F.tree(d, F.landscape(d))
   best = F.pick(hold, lambda r: F.treePredict(t, r), data)
   return win(best)
+
+def _fftLeaves(t):
+  while t.at is not None:
+    yield t.left; t = t.right
+  yield t
+
+def _bestFFT(fan, guard=3):
+  def lo(f):
+    ms = [lf.mu for lf in _fftLeaves(f) if lf.n >= guard]
+    return min(ms) if ms else 1e32
+  return min((f for _, f in fan), key=lo)
+
+def ifan_rep(data, win, check, budget):
+  "Like far_rep but sort the holdout with the selected ifan FFT."
+  F.the.check, F.the.budget = check, budget
+  rows = [tuple(r) for r in F.some(data.rows, F.the.cap)]
+  h = len(rows)//2
+  d, hold = F.clone(data, rows[:h]), rows[h:]
+  y = F.memo(lambda r: disty(d, r))
+  lab = F.landscape(d)
+  fan = walk(tree(d, lab, y, leaf=1, maxDepth=4,
+                  pick=treeOnce(d, lab, y, 1, 4)))
+  fi = _bestFFT(list(fan))
+  return win(F.pick(hold, lambda r: fftPredict(fi, r), data))
 
 def ezr_rep(data, win, check, budget):
   E.the.learn.check, E.the.learn.budget = check, budget
@@ -99,9 +124,8 @@ def heat_batch(arg):
       xi, yi = grow-1, min(8, int((keep-.50)/.05))
     else:
       check = rng.randint(1, 10); budget = rng.randint(10, 200)
-      try:
-        w = (ezr_rep(data, win, check, budget) if kind == "ezr"
-             else far_rep(data, win, check, budget))
+      rep = {"ezr": ezr_rep, "ifan": ifan_rep}.get(kind, far_rep)
+      try: w = rep(data, win, check, budget)
       except Exception: continue
       xi, yi = check-1, min(18, (budget-10)//10)
     s = acc.setdefault((xi, yi), [0.0, 0]); s[0] += w; s[1] += 1
@@ -154,3 +178,7 @@ if __name__ == "__main__":
     gen_heat("growkeep", "~/gists/sand-box/far_growkeep.png",
              "far: mean best-win, check=5 budget=50 leaf=3",
              "grow", "keep", [0.5,10.5,.50,.95], 10, 9)
+  elif cmd == "bcifan":
+    gen_heat("ifan", "~/gists/sand-box/far_bc_ifan.png",
+             "far+ifan FFT: mean best-win, grow=4 keep=.66",
+             "check", "budget", [0.5,10.5,10,200], 10, 19)
