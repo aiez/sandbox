@@ -27,7 +27,7 @@ def sorters(d, lab, y):
 def holdoutN(data, n=2):
   win, W = F.wins(data), [[] for _ in range(n)]
   for _ in range(the.repeats):
-    rows = [tuple(r) for r in F.some(data.rows, the.cap)]
+    rows = F.some(data.rows, the.cap)
     h = len(rows)//2
     d, hold = F.clone(data, rows[:h]), rows[h:]
     y = F.memo(lambda r: disty(d, r))

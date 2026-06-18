@@ -43,17 +43,16 @@ def project(rows, d,y):
   return lambda r: (d(east, r)**2 + c*c - d(west, r)**2) / (2*c)
 
 def landscape(data):
-  "Each level: eval grow, then poles -> project -> keep best 2/3."
+  "Each level: label grow worst-survivors; poles from local labels."
   d = lambda r1, r2: distx(data, r1, r2)
   y = memo(lambda r: disty(data, r))
-  rows = shuffle(data.rows)                  # rows are hashable tuples
-  while len(y.cache) < the.budget - the.grow:
-    if len(rows) < 2*the.leaf: break
-    unlab = [r for r in rows if r not in y.cache]
-    for r in unlab[:the.grow]: y(r)                   # eval grow
-    lab  = [r for r in rows if r in y.cache]
-    n    = max(1, int((1-the.keep)*len(rows)))  # drop >=1 so we always progress
-    rows = sorted(rows, key=project(lab,d,y))[n:]
+  pool = shuffle(data.rows)                  # rows are hashable tuples
+  while len(y.cache) < the.budget - the.grow and len(pool) >= 2*the.leaf:
+    lab, k = [], 0
+    for r in pool:                           # one pass: poles = survivors
+      if r in y.cache: lab.append(r)
+      elif k < the.grow: y(r); lab.append(r); k += 1  # label worst grow
+    pool = sorted(pool, key=project(lab, d, y))[int((1-the.keep)*len(pool)):]
   return list(y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
@@ -75,7 +74,7 @@ def pick(hold, score, full):
 def holdout(data):
   win, out = wins(data), Num()
   for _ in range(the.repeats):
-    rows = [tuple(r) for r in some(data.rows, the.cap)]  # cap+hash
+    rows = some(data.rows, the.cap)            # rows already hashable
     h = len(rows)//2
     d, hold = clone(data, rows[:h]), rows[h:]
     t = tree(d, landscape(d))

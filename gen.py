@@ -46,7 +46,7 @@ POLICY = {
 # ---- one holdout rep per learner ------------------------------
 def far_rep(data, win, check, budget, grow=4, keep=.66):
   F.the.check, F.the.budget, F.the.grow, F.the.keep = check, budget, grow, keep
-  rows = [tuple(r) for r in F.some(data.rows, F.the.cap)]
+  rows = F.some(data.rows, F.the.cap)
   h = len(rows)//2
   d, hold = F.clone(data, rows[:h]), rows[h:]
   t = F.tree(d, F.landscape(d))
@@ -55,7 +55,7 @@ def far_rep(data, win, check, budget, grow=4, keep=.66):
 def fft_rep(data, win, check, budget):
   "Sort the holdout with the best dfan FFT (per-node cuts, depth 4)."
   F.the.check, F.the.budget = check, budget
-  rows = [tuple(r) for r in F.some(data.rows, F.the.cap)]
+  rows = F.some(data.rows, F.the.cap)
   h = len(rows)//2
   d, hold = F.clone(data, rows[:h]), rows[h:]
   y = F.memo(lambda r: disty(d, r))
@@ -66,7 +66,7 @@ def policy_rep(data, win, check, budget, pol):
   "far-acquire on a cap-sized pool, build per POLICY[pol], holdoutWin."
   cap, build = POLICY[pol]
   F.the.check, F.the.budget = check, budget
-  rows = [tuple(r) for r in F.some(data.rows, cap)]
+  rows = F.some(data.rows, cap)
   h = len(rows)//2
   d, hold = F.clone(data, rows[:h]), rows[h:]
   y = F.memo(lambda r: disty(d, r))
