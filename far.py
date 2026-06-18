@@ -25,12 +25,12 @@ the = o(seed=1234567891, grow=4, keep=0.66, budget=50, cap=1024,
 TINY = 1e-32
 
 def memo(fn):
-  "Cache fn(row) by row value; labelled rows == fn.cache keys."
+  "Cache fn(row) by value; return (lookup fn, its cache dict)."
+  cache = {}
   def f(r):
-    if r not in f.cache: f.cache[r] = fn(r)
-    return f.cache[r]
-  f.cache = {}
-  return f
+    if r not in cache: cache[r] = fn(r)
+    return cache[r]
+  return f, cache
 
 # ---- FastMap acquisition (a la ezr.half, kept side only) ------
 def project(rows, d,y):
@@ -45,16 +45,16 @@ def project(rows, d,y):
 def landscape(data):
   "Each level: label grow worst-survivors; poles from local labels."
   d = lambda r1, r2: distx(data, r1, r2)
-  y = memo(lambda r: disty(data, r))
+  y, ys = memo(lambda r: disty(data, r))     # ys: labelled-row cache
   pool = shuffle(data.rows)                  # rows are hashable tuples
-  while len(y.cache) < the.budget - the.grow and len(pool) >= 2*the.leaf:
+  while len(ys) < the.budget - the.grow and len(pool) >= 2*the.leaf:
     lab, k = [], 0
     for r in pool:                           # one pass: poles = survivors
-      if r in y.cache: lab.append(r)
-      elif k < the.grow: y(r); lab.append(r); k += 1  # label worst grow  
+      if r in ys: lab.append(r)
+      elif k < the.grow: y(r); lab.append(r); k += 1  # label worst grow
     n = max(1, int((1-the.keep)*len(pool)))   # drop >=1 so pool shrinks
     pool = sorted(pool, key=project(lab, d, y))[n:]
-  return list(y.cache)
+  return list(ys)
 
 # ---- hold-out win (ezr metric) --------------------------------
 def wins(data):
