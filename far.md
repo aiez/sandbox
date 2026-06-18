@@ -1,15 +1,19 @@
 # Far.py: related work
 
-Far.py optimizes by *peeling*: project examples best-to-worst
-along a FastMap axis[^faloutsos1995fastmap], drop the worst
-fraction, keep the survivors, repeat. It is **pool-based** (a
-fixed set of unlabeled rows; the algorithm chooses which few to
-label), **label-frugal** (only survivors pay the cost of a `y`
-evaluation), and **mixed-type** (FastMap distance handles numeric
-and symbolic columns alike).  The methods below share Far's
-*drop-worst-keep-survivors* skeleton but each differs on at least
-one of those three axes. None is a fair empirical baseline; they
-are cited to position the work, not to benchmark against.
+Far.py optimizes by *peeling*: project examples
+best-to-worst along a FastMap
+axis[^faloutsos1995fastmap], drop the worst
+fraction, keep the survivors, repeat. It is
+**pool-based** (a fixed set of unlabeled rows; the
+algorithm chooses which few to label),
+**label-frugal** (only survivors pay the cost of a
+`y` evaluation), and **mixed-type** (FastMap
+distance handles numeric and symbolic columns
+alike).  The methods below share Far's
+*drop-worst-keep-survivors* skeleton but each
+differs on at least one of those three axes. None
+is a fair empirical baseline; they are cited to
+position the work, not to benchmark against.
 
 ## The methods, in brief
 
