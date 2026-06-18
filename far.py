@@ -51,8 +51,9 @@ def landscape(data):
     lab, k = [], 0
     for r in pool:                           # one pass: poles = survivors
       if r in y.cache: lab.append(r)
-      elif k < the.grow: y(r); lab.append(r); k += 1  # label worst grow
-    pool = sorted(pool, key=project(lab, d, y))[int((1-the.keep)*len(pool)):]
+      elif k < the.grow: y(r); lab.append(r); k += 1  # label worst grow  
+    n = max(1, int((1-the.keep)*len(pool)))   # drop >=1 so pool shrinks
+    pool = sorted(pool, key=project(lab, d, y))[n:]
   return list(y.cache)
 
 # ---- hold-out win (ezr metric) --------------------------------
