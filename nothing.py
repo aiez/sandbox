@@ -35,12 +35,49 @@ def mix(i, j, inc=1):
 #-- Data -------------------------------------------------------
 def Data(src):
   src = iter(src)
-  x, y, cols, names = [], [], {}, next(src)
+  x, y, goal, cols, names = [], [], {}, {}, next(src)
   for at,s in enumerate(names):
     cols[at] = (Num if s[0].isupper() else Sym)()
-    if   s[-1] in "+-": y += [at]
+    if   s[-1] in "+-":
+      y += [at]
+      goal[at] = s[-1]=="+"          # +max -> 1, -min -> 0
     elif s[-1] != "X" : x += [at]
-  return adds(src, o(names=names, x=x, y=y, cols=cols, rows=[]))
+  return adds(src, o(names=names, x=x, y=y,
+                     goal=goal, cols=cols, rows=[]))
+
+#-- Dist --------------------------------------------------------
+def sd(num): n,mu,m2 = num; return 0 if n<2 else (m2/(n-1))**.5
+
+def norm(num, v):                     # v -> 0..1 logistic z
+  if v == "?": return v
+  z = (v - num[1]) / (sd(num) + 1e-32)
+  return 1 / (1 + exp(-1.7 * max(-3, min(3, z))))
+
+def minkowski(vals, p=2):             # p-norm of per-item dists
+  tot = nn = 0
+  for v in vals: tot += v**p; nn += 1
+  return (tot / (nn or 1)) ** (1/p)
+
+def gap(col, u, v):                   # 0..1 dist of two values
+  if u == v == "?": return 1
+  if isa(col, Sym): return u != v
+  u, v = norm(col, u), norm(col, v)
+  if u == "?": u = 1 if v < .5 else 0
+  if v == "?": v = 1 if u < .5 else 0
+  return abs(u - v)
+
+def disty(data, row, **kw):           # row -> goals, 0=best
+  return minkowski(
+    (abs(norm(data.cols[at], row[at]) - data.goal[at])
+     for at in data.y if row[at] != "?"), **kw)
+
+def distx(data, r1, r2, **kw):        # row<->row over x-cols
+  return minkowski((gap(data.cols[at], r1[at], r2[at])
+                    for at in data.x), **kw)
+
+def wins(data, b4, now):              # % gap to best closed
+  lo = min(disty(data,r) for r in data.rows)
+  return 100 * (1 - (now-lo) / ((b4-lo) or 1e-32))
 
 def adds(src, i=None):
   i = i or Num()
@@ -86,9 +123,13 @@ def ranges(data, at):
   lo, hi = min(vs), max(vs); w = (hi-lo)/the.N or 1
   return [(at, lo+i*w, lo+(i+1)*w) for i in range(the.N)]
 
-def covers(rule, r):
-  return all(r[at] != "?" and lo <= r[at] <= hi
-             for at,lo,hi in rule)
+def cover(v, lo, hi): return v != "?" and lo <= v <= hi
+
+def covers(rule, r):           # OR within attr, AND across attrs
+  by = {}
+  for at,lo,hi in rule: by[at] = by.get(at,[]) + [(lo,hi)]
+  return all(any(cover(r[at], lo, hi) for lo,hi in v)
+             for at,v in by.items())
 
 def score(data, rule, Y):                
   ys = adds(Y(r) for r in data.rows if covers(rule, r))
