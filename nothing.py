@@ -6,7 +6,8 @@ from types import SimpleNamespace as o   # o(a=1).a == 1
 isa = isinstance
 BIG = 1e32                     
 
-the = o(keep=1024, file="../optimiz/misc_auto93.csv")
+the = o(keep=1024, bins=16, N=8, Min=8, stack=32, rounds=64,
+        file="../optimiz/misc_auto93.csv")
 
 #-- Cols --------------------------------------------------------
 Sym = dict
@@ -15,6 +16,21 @@ def Num(n=0, mu=0, m2=0): return (n, mu, m2)
 def welford(v, n, mu, m2):
   n += 1; d  = v - mu; mu += d / n
   return (n, mu, m2 + d * (v - mu))
+
+def entropy(d):                      
+  N = sum(d.values()) or 1
+  return -sum(v/N*log2(v/N) for v in d.values() if v)
+
+def mix(i, j, inc=1):
+  if isa(i, Sym):
+    return {k: i.get(k, 0) + inc * j.get(k, 0) for k in i | j}
+  (ni, mui, m2i), (nj, muj, m2j) = i, j
+  n = ni + inc * nj
+  if n <= 0: return Num()
+  d  = muj - mui
+  mu = (ni * mui + inc * nj * muj) / n
+  m2 = m2i + inc * m2j + inc * d * d * ni * nj / n
+  return Num(n, mu, m2)
 
 #-- Data -------------------------------------------------------
 def Data(src):
@@ -28,18 +44,67 @@ def Data(src):
 
 def adds(src, i=None):
   i = i or Num()
-  for v in src: add(i,v)
+  for v in src: i = add(i,v)
   return i
 
 def add(i,v):
   if isa(i,o):
     for at,col in i.cols.items(): i.cols[at] = add(col,v[at]) 
     i.rows += [v]
-  else:
-    if v != "?":
-      if isa(i,Sym): i[v] = i.get(v,0) + 1
-      else: i = welford(v, *i)
+  elif v != "?":
+    if isa(i,Sym): i[v] = i.get(v,0) + 1
+    else: i = welford(v, *i)
   return i
+
+#-- Tree --------------------------------------------------------
+def maybe(n): 
+  return lambda r : -BIG if r[n]=="?" else r[n]
+
+def impurity(col):                        
+  if not isa(col, Sym): return col[2]    
+  return entropy(col) * sum(col.values()) 
+
+def split(data,at,Y):
+  xs  = [r for r in data.rows if r[at] != "?"]
+  tot = adds(Y(r) for r in xs)
+  cut = lambda l,k: (impurity(l)+impurity(mix(tot,l,-1)), at, k)
+  if isa(data.cols[at], Sym):              
+    for k in {r[at] for r in xs}:
+      yield cut(adds(Y(r) for r in xs if r[at]==k), k)
+  else:                                 
+    xs.sort(key=maybe(at)); n=len(xs); l=Num()
+    for j,row in enumerate(xs):
+      l = add(l, Y(row))
+      if j+1 < n and j*the.bins//n != (j+1)*the.bins//n:
+        yield cut(l, row[at])
+
+#-- Which -------------------------------------------------------
+# rule = set of ranges; (at,lo,hi). Sym: lo==hi==value.
+def ranges(data, at):                  
+  vs = [r[at] for r in data.rows if r[at] != "?"]
+  if isa(data.cols[at], Sym): return [(at,v,v) for v in set(vs)]
+  lo, hi = min(vs), max(vs); w = (hi-lo)/the.N or 1
+  return [(at, lo+i*w, lo+(i+1)*w) for i in range(the.N)]
+
+def covers(rule, r):
+  return all(r[at] != "?" and lo <= r[at] <= hi
+             for at,lo,hi in rule)
+
+def score(data, rule, Y):                
+  ys = adds(Y(r) for r in data.rows if covers(rule, r))
+  return BIG if ys[0] < the.Min else ys[1]
+
+def front(pop):                         # bias to best (index 0)
+  return pop[int(len(pop) * rand()**2)]
+
+def which(data, Y):                      # grow good from good
+  pop = sorted((score(data,[c],Y), [c])
+               for at in data.x for c in ranges(data, at))
+  for _ in range(the.rounds):
+    rule = sorted(set(front(pop)[1]) | set(front(pop)[1]))
+    new  = (score(data, rule, Y), rule)
+    pop  = sorted(pop + [new])[:the.stack]
+  return pop[0]
 
 #-- Misc --------------------------------------------------------
 def thing(s):
@@ -53,25 +118,6 @@ def csv(file, clean=lambda s: s.partition("#")[0].split(",")):
       row = [x.strip() for x in clean(line)]  
       if any(row):                           
         yield tuple(thing(x) for x in row)  
-
-def xy(rows,X,Y):
-  keep = min(the.keep,len(rows)) / len(rows)
-  ok = lambda r: X(r) != "?" and Y(r) != "?" and rand() < keep
-  return sorted((X(r),at,Y(r)) for r in rows)
-
-def maybe(n): 
-  return lambda r : -BIG if r[n]=="?" else r[n]
-
-def split(rows,at,Y):
-  n1 = len(rows)
-  l,r = Num(),Num()
-  rows = sorted(rows, key= maybe(at))
-  for n2,row in enumerate(rows):
-    if row[at] == "?": continue
-    mid = mid or (n1 - n2)/2
-    if n2 <= mid: l = add(l,Y(row))
-    else: r = add(r,Y(row))
-  return r[2] + l[2], at, rows[mid]
 
 
 
