@@ -7,7 +7,7 @@ isa = isinstance
 BIG = 1e32                     
 
 the = o(keep=1024, bins=16, N=8, Min=8, stack=32, rounds=64,
-        file="../optimiz/misc_auto93.csv")
+        seed=1, file="../optimiz/misc_auto93.csv")
 
 #-- Cols --------------------------------------------------------
 Sym = dict
@@ -38,7 +38,7 @@ def Data(src):
   x, y, goal, cols, names = [], [], {}, {}, next(src)
   for at,s in enumerate(names):
     cols[at] = (Num if s[0].isupper() else Sym)()
-    if   s[-1] in "+-":
+    if   s[-1] in "+-!":
       y += [at]
       goal[at] = s[-1]=="+"          # +max -> 1, -min -> 0
     elif s[-1] != "X" : x += [at]
@@ -160,8 +160,20 @@ def csv(file, clean=lambda s: s.partition("#")[0].split(",")):
       if any(row):                           
         yield tuple(thing(x) for x in row)  
 
-
-
 #-- Main --------------------------------------------------------
-print(Data(csv(the.file)).cols)
+def main(file):
+  data = Data(csv(file))
+  Y    = lambda r: disty(data, r)
+  b4   = adds(Y(r) for r in data.rows)[1]
+  sc, rule = which(data, Y)
+  sel  = [r for r in data.rows if covers(rule, r)]
+  now  = adds(Y(r) for r in sel)[1]
+  show = lambda a,lo,hi: (data.names[a], round(lo,2),round(hi,2))
+  print("rule  ", [show(*r) for r in rule])
+  print("cover %d/%d  b4=%.3f now=%.3f  wins=%.1f%%" % (
+        len(sel), len(data.rows), b4, now, wins(data, b4, now)))
+
+if __name__ == "__main__":
+  random.seed(the.seed)
+  main(sys.argv[1] if len(sys.argv) > 1 else the.file)
 
