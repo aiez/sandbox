@@ -60,8 +60,8 @@ def main(file, N=1000, sub=100):
   def row(tag, m): print("%-6s %7.3f %7.3f %7.3f %7.3f" % (tag,*m))
   print("\nbest rule (lowest train d2h):")
   best = pool[0][1]
-  print(" ", [(data.names[a],round(lo,2),round(hi,2))
-              for a,lo,hi in best])
+  rnd = lambda v: round(v,2) if isinstance(v,(int,float)) else v
+  print(" ", [(data.names[a],rnd(lo),rnd(hi)) for a,lo,hi in best])
   print("\n"+hdr)
   row("train", pool[0][0])
   row("test ", evalrule(test, best, klass, pos, sens))

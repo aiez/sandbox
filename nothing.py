@@ -4,14 +4,20 @@ from math import log2, log, exp, sqrt, pi
 from bisect import bisect_left, bisect_right
 from types import SimpleNamespace as o   # o(a=1).a == 1
 isa = isinstance
-BIG = 1e32                     
+BIG = 1e32
+TINY = 1e-32
 
 the = o(keep=1024, bins=16, N=8, Min=8, stack=32, rounds=64,
+        grow=4, budget=50, leaf=3, keepf=0.66,
         seed=1, file="../optimiz/misc_auto93.csv")
 
 #-- Cols --------------------------------------------------------
 Sym = dict
 def Num(n=0, mu=0, m2=0): return (n, mu, m2)
+
+def n_(num)  : return num[0]
+def mu_(num) : return num[1]
+def m2_(num) : return num[2]
 
 def welford(v, n, mu, m2):
   n += 1; d  = v - mu; mu += d / n
@@ -34,23 +40,29 @@ def mix(i, j, inc=1):
 
 #-- Data -------------------------------------------------------
 def Data(src):
-  src = iter(src)
-  x, y, goal, cols, names = [], [], {}, {}, next(src)
-  for at,s in enumerate(names):
-    cols[at] = (Num if s[0].isupper() else Sym)()
-    if   s[-1] in "+-!":
-      y += [at]
-      goal[at] = s[-1]=="+"          # +max -> 1, -min -> 0
-    elif s[-1] != "X" : x += [at]
-  return adds(src, o(names=names, x=x, y=y,
-                     goal=goal, cols=cols, rows=[]))
+  src  = iter(src)
+  data = o(names=next(src), cols={}, x=[], y=[], goal={},
+           klass=None, protect=[], rows=[])
+  return adds(src, roles(data))
+
+def roles(data):
+  for at, s in enumerate(data.names):
+    data.cols[at] = Num() if s[0].isupper() else Sym()
+    if s[-1] == "X": continue
+    if s[-1] in "+-!":
+      data.y += [at]; data.goal[at] = s[-1] == "+"   # +max -min
+      if s[-1] == "!": data.klass = at
+    else:
+      data.x += [at]                       # predictor...
+      if s[-1] == "~": data.protect += [at]   # ...also sensitive
+  return data
 
 #-- Dist --------------------------------------------------------
 def sd(num): n,mu,m2 = num; return 0 if n<2 else (m2/(n-1))**.5
 
 def norm(num, v):                     # v -> 0..1 logistic z
   if v == "?": return v
-  z = (v - num[1]) / (sd(num) + 1e-32)
+  z = (v - mu_(num)) / (sd(num) + 1e-32)
   return 1 / (1 + exp(-1.7 * max(-3, min(3, z))))
 
 def minkowski(vals, p=2):             # p-norm of per-item dists
@@ -75,9 +87,41 @@ def distx(data, r1, r2, **kw):        # row<->row over x-cols
   return minkowski((gap(data.cols[at], r1[at], r2[at])
                     for at in data.x), **kw)
 
-def wins(data, b4, now):              # % gap to best closed
-  lo = min(disty(data,r) for r in data.rows)
-  return 100 * (1 - (now-lo) / ((b4-lo) or 1e-32))
+def wins(data):                       # -> fn(rows) % gap to best
+  ys = sorted(disty(data,r) for r in data.rows)
+  lo, b4 = ys[0], ys[ len(ys)//2 ]
+  return lambda sel: 100 * (1 - (mu_(adds(
+    disty(data,r) for r in sel)) - lo) / ((b4-lo) or 1e-32))
+
+#-- Landscape ---------------------------------------------------
+def shuffle(lst): return random.sample(lst, len(lst))
+
+def memo(fn):                         # cached fn + cache dict
+  cache = {}
+  def f(r):
+    if r not in cache: cache[r] = fn(r)
+    return cache[r]
+  return f, cache
+
+def project(rows, d, y):              # row -> east-west pos
+  far  = lambda r: max(rows, key=lambda z: d(z, r))
+  east = far(rows[0]); west = far(east)
+  if y(east) < y(west): east, west = west, east
+  c = d(east, west) + TINY
+  return lambda r: (d(east,r)**2 + c*c - d(west,r)**2) / (2*c)
+
+def landscape(data):                  # active-learn by disty
+  d = lambda r1, r2: distx(data, r1, r2)
+  y, ys = memo(lambda r: disty(data, r))
+  pool = shuffle(data.rows)
+  while len(ys) < the.budget-the.grow and len(pool)>=2*the.leaf:
+    lab, k = [], 0
+    for r in pool:
+      if r in ys: lab.append(r)
+      elif k < the.grow: y(r); lab.append(r); k += 1
+    n = max(1, int((1-the.keepf)*len(pool)))
+    pool = sorted(pool, key=project(lab, d, y))[n:]
+  return sorted(ys, key=y)
 
 def adds(src, i=None):
   i = i or Num()
@@ -98,7 +142,7 @@ def maybe(n):
   return lambda r : -BIG if r[n]=="?" else r[n]
 
 def impurity(col):                        
-  if not isa(col, Sym): return col[2]    
+  if not isa(col, Sym): return m2_(col)
   return entropy(col) * sum(col.values()) 
 
 def split(data,at,Y):
@@ -133,7 +177,7 @@ def covers(rule, r):           # OR within attr, AND across attrs
 
 def score(data, rule, Y):                
   ys = adds(Y(r) for r in data.rows if covers(rule, r))
-  return BIG if ys[0] < the.Min else ys[1]
+  return BIG if n_(ys) < the.Min else mu_(ys)
 
 def front(pop):                         # bias to best (index 0)
   return pop[int(len(pop) * rand()**2)]
@@ -164,14 +208,12 @@ def csv(file, clean=lambda s: s.partition("#")[0].split(",")):
 def main(file):
   data = Data(csv(file))
   Y    = lambda r: disty(data, r)
-  b4   = adds(Y(r) for r in data.rows)[1]
   sc, rule = which(data, Y)
   sel  = [r for r in data.rows if covers(rule, r)]
-  now  = adds(Y(r) for r in sel)[1]
   show = lambda a,lo,hi: (data.names[a], round(lo,2),round(hi,2))
   print("rule  ", [show(*r) for r in rule])
-  print("cover %d/%d  b4=%.3f now=%.3f  wins=%.1f%%" % (
-        len(sel), len(data.rows), b4, now, wins(data, b4, now)))
+  print("cover %d/%d  wins=%.1f%%" % (
+        len(sel), len(data.rows), wins(data)(sel)))
 
 if __name__ == "__main__":
   random.seed(the.seed)
