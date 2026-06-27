@@ -6,7 +6,7 @@
 ### Sand-box
 tricks for sampling lasrge space of inductive bias.
 
-http://tiny.cc/sand-box
+https://github.com/aiez/sandbox
 
 
 Run
